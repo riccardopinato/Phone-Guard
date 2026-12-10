@@ -17,3 +17,7 @@ Checklist PDF App Factory 09/12/2026, sez. 1–12. Snapshot 0586b41ef439b4ac20a8
 - [ ] Play Internal Testing e closed test se applicabile, QA fisica, evidence bound e rollout solo con OK owner.
 
 Flag dichiarati dal sorgente, da verificare su AAB: {"accounts":false,"ads":false,"in_app_purchases":false,"cloud_sync":false,"foreground_service":true,"sensitive_permissions":true}. Nessun URL fittizio.
+
+## P2 — descrizioni preliminari (10/12/2026)
+
+La bozza IT/EN `release-kit/PLAY_LISTING_DRAFT.md` è costruita sul codice presente su `main` 0.9.7, non costituisce promozione o accettazione di store_listing. È soggetta alla verifica del titolare, a QA fisica e alle dichiarazioni Android FGS, sensori e dati sul pacchetto esatto. La scelta free/paid non è stata effettuata dall'agente. Tutti i gate applicabili restano `NOT_VERIFIED`.

@@ -157,3 +157,9 @@ Phone Guard must not be labelled fully CERTIFIED until the physical Pixel/Samsun
 ## Template Notion — ricerca
 
 [Catalogo per Phone Guard](docs/TEMPLATE_NOTION/README.md), senza nuove funzionalità integrate.
+
+## Google Play P2 — bozza descrizioni (10/12/2026)
+
+- [Scheda Store IT/EN in bozza](release-kit/PLAY_LISTING_DRAFT.md): testo riferito a `main` 0.9.7, non approvato dal titolare né da Play Console.
+- [Registro di obblighi specifici](release-kit/PLAY_PREPARATION.md): FGS specialUse, permessi, prove OEM, privacy e dati, firma e invio Play ancora da verificare.
+- Il manifest Release Kit collega la bozza ma mantiene tutti i gate applicabili a `NOT_VERIFIED`.
