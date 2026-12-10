@@ -35,7 +35,7 @@ class PhoneGuardListingTest(unittest.TestCase):
     def test_source_has_android_technical_flags(self):
         gradle = (ROOT / "app/build.gradle.kts").read_text(encoding="utf-8")
         native = (ROOT / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
-        self.assertRegex(gradle, r"targetSdk\\s*=\\s*37")
+        self.assertIn("targetSdk = 37", gradle)
         self.assertIn("FOREGROUND_SERVICE_SPECIAL_USE", native)
         self.assertIn("ACTIVITY_RECOGNITION", native)
 
