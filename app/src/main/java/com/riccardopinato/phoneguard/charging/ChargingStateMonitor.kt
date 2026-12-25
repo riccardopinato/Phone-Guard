@@ -26,14 +26,8 @@ class ChargingStateMonitor(
                 0
             )
 
-        val status =
-            battery.getIntExtra(
-                BatteryManager.EXTRA_STATUS,
-                BatteryManager.BATTERY_STATUS_UNKNOWN
-            )
-
-        return plugged != 0 ||
-            status == BatteryManager.BATTERY_STATUS_CHARGING ||
-            status == BatteryManager.BATTERY_STATUS_FULL
+        // Battery status may lag behind the cable state. Only a positive
+        // external power source is sufficient to arm Charging protection.
+        return plugged > 0
     }
 }
