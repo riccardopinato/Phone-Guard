@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.riccardopinato.phoneguard.PhoneGuardApp
+import com.riccardopinato.phoneguard.R
 import com.riccardopinato.phoneguard.accessory.AccessoryStateMonitor
 import com.riccardopinato.phoneguard.charging.ChargingStateMonitor
 import com.riccardopinato.phoneguard.data.SecurityHealth
@@ -14,6 +15,9 @@ import com.riccardopinato.phoneguard.model.ProtectionMode
 import com.riccardopinato.phoneguard.pocket.model.GuardMode
 import com.riccardopinato.phoneguard.protection.ProtectionCapabilities
 import com.riccardopinato.phoneguard.protection.ProtectionPolicy
+import com.riccardopinato.phoneguard.service.ProtectionNotificationChannels
+import com.riccardopinato.phoneguard.service.NotificationChannelReadiness
+import com.riccardopinato.phoneguard.service.notificationChannelReadiness
 import kotlinx.coroutines.flow.first
 
 enum class ProtectionCheckId {
@@ -25,6 +29,8 @@ enum class ProtectionCheckId {
     FLASH,
     VIBRATION,
     NOTIFICATIONS,
+    MONITOR_NOTIFICATION_CHANNEL,
+    ALARM_NOTIFICATION_CHANNEL,
     ALARM_VOLUME,
     DO_NOT_DISTURB,
     BATTERY_OPTIMIZATION,
@@ -61,6 +67,24 @@ data class ProtectionCheckReport(
 class ProtectionCheckEngine(
     private val context: Context
 ) {
+    private fun notificationChannelItem(
+        id: ProtectionCheckId,
+        readiness: NotificationChannelReadiness
+    ): ProtectionCheckItem = ProtectionCheckItem(
+        id = id,
+        ready = readiness == NotificationChannelReadiness.AVAILABLE,
+        // Advisory channel-specific check: preserve the existing activation
+        // policy. Missing channels may be initialized at first service start.
+        blocking = false,
+        detail = context.getString(when (readiness) {
+            NotificationChannelReadiness.AVAILABLE -> R.string.check_channel_available
+            NotificationChannelReadiness.APP_BLOCKED -> R.string.check_channel_app_blocked
+            NotificationChannelReadiness.CHANNEL_BLOCKED -> R.string.check_channel_blocked
+            NotificationChannelReadiness.NOT_INITIALIZED -> R.string.check_channel_not_initialized
+            NotificationChannelReadiness.UNKNOWN -> R.string.check_channel_unknown
+        })
+    )
+
     suspend fun run(
         selectedMode: ProtectionMode
     ): ProtectionCheckReport {
@@ -88,19 +112,32 @@ class ProtectionCheckEngine(
             container.hardwareDiagnostics
                 .alarmEnvironmentSnapshot()
 
-        val notifications =
-            context.getSystemService(
-                NotificationManager::class.java
-            ).areNotificationsEnabled() &&
-                (
-                    Build.VERSION.SDK_INT <
-                        Build.VERSION_CODES.TIRAMISU ||
-                        ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.POST_NOTIFICATIONS
-                        ) ==
-                        PackageManager.PERMISSION_GRANTED
-                    )
+        val notificationManager =
+            context.getSystemService(NotificationManager::class.java)
+        val notificationPermission =
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) == PackageManager.PERMISSION_GRANTED
+        val appNotificationsEnabled =
+            if (!notificationPermission) false else notificationManager?.areNotificationsEnabled()
+        val notifications = appNotificationsEnabled == true
+
+        // Query existing channels only. Opening Protection Check must not create
+        // channels, change user settings, post a notification or arm protection.
+        val monitorChannel = notificationChannelReadiness(
+            appNotificationsEnabled,
+            notificationManager?.getNotificationChannel(
+                ProtectionNotificationChannels.MONITOR
+            )?.importance
+        )
+        val alarmChannel = notificationChannelReadiness(
+            appNotificationsEnabled,
+            notificationManager?.getNotificationChannel(
+                ProtectionNotificationChannels.ALARM
+            )?.importance
+        )
 
         val capabilities =
             ProtectionCapabilities(
@@ -284,13 +321,20 @@ class ProtectionCheckEngine(
                         ready = notifications,
                         blocking = true,
                         detail =
-                            if (notifications) {
-                                "enabled"
-                            } else {
-                                "blocked"
-                            }
+                            context.getString(when (appNotificationsEnabled) {
+                                true -> R.string.check_channel_available
+                                false -> R.string.check_channel_app_blocked
+                                null -> R.string.check_channel_unknown
+                            })
                     )
                 )
+
+                add(notificationChannelItem(
+                    ProtectionCheckId.MONITOR_NOTIFICATION_CHANNEL, monitorChannel
+                ))
+                add(notificationChannelItem(
+                    ProtectionCheckId.ALARM_NOTIFICATION_CHANNEL, alarmChannel
+                ))
 
                 add(
                     ProtectionCheckItem(

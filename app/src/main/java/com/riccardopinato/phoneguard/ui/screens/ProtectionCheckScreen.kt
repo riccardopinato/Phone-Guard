@@ -1020,6 +1020,12 @@ private fun checkLabel(
                 R.string
                     .protection_check_notifications
 
+            ProtectionCheckId.MONITOR_NOTIFICATION_CHANNEL ->
+                R.string.svc_channel_monitor_name
+
+            ProtectionCheckId.ALARM_NOTIFICATION_CHANNEL ->
+                R.string.svc_channel_alarm_name
+
             ProtectionCheckId.ALARM_VOLUME ->
                 R.string
                     .alarm_volume

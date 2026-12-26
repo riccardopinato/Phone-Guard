@@ -3052,11 +3052,9 @@ class ProtectionForegroundService : Service() {
         private const val NOTIFICATION_ID =
             4101
 
-        private const val CHANNEL_MONITOR =
-            "phone_guard_monitor"
+        private const val CHANNEL_MONITOR = ProtectionNotificationChannels.MONITOR
 
-        private const val CHANNEL_ALARM =
-            "phone_guard_alarm"
+        private const val CHANNEL_ALARM = ProtectionNotificationChannels.ALARM
 
         fun arm(
             context: Context,
