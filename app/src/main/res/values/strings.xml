@@ -46,6 +46,8 @@
     <string name="events_kicker">HISTORY</string>
     <string name="events_title">Events</string>
     <string name="events_clear">Clear</string>
+    <string name="events_history_read_failed">Event history could not be read. The existing file has not been overwritten. Recording is paused for this app session. Check the protection screen for alarm status.</string>
+    <string name="events_history_write_failed">Event history could not be saved or verified. The last confirmed history is shown, if available. Recording is paused for this app session. Check the protection screen for alarm status.</string>
     <string name="events_empty_title">No events</string>
     <string name="events_empty_text">Protection activations and detections will appear here.</string>
     <string name="event_arming">Arming started</string>

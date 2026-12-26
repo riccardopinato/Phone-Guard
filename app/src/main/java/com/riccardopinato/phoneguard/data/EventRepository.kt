@@ -7,6 +7,11 @@ import com.riccardopinato.phoneguard.model.AlarmEventEvidence
 import com.riccardopinato.phoneguard.model.AlarmEventType
 import com.riccardopinato.phoneguard.model.ProtectionMode
 import java.io.File
+import java.io.FileNotFoundException
+import java.nio.file.Files
+import java.nio.file.LinkOption
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlin.math.max
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +24,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
+
+enum class EventHistoryHealth { READY, READ_FAILED, WRITE_FAILED }
 
 class EventRepository(context: Context) {
 
@@ -40,6 +47,10 @@ class EventRepository(context: Context) {
     private val mutex =
         Mutex()
 
+    private val _historyHealth = MutableStateFlow(EventHistoryHealth.READY)
+
+    val historyHealth: StateFlow<EventHistoryHealth> = _historyHealth.asStateFlow()
+
     private val _events =
         MutableStateFlow(
             loadFromDisk()
@@ -53,54 +64,59 @@ class EventRepository(context: Context) {
         type: AlarmEventType,
         detail: String = "",
         evidence: AlarmEventEvidence? = null
-    ) {
-        scope.launch {
-            mutex.withLock {
-                val now =
-                    System.currentTimeMillis()
+    ): Job = scope.launch {
+        mutex.withLock {
+            if (_historyHealth.value != EventHistoryHealth.READY) return@withLock
+            val now =
+                System.currentTimeMillis()
 
-                val event =
-                    AlarmEvent(
-                        id =
-                            nextEventId(
-                                now
-                            ),
-                        timestamp =
-                            now,
-                        type =
-                            type,
-                        detail =
-                            detail,
-                        evidence =
-                            evidence
+            val event =
+                AlarmEvent(
+                    id =
+                        nextEventId(
+                            now
+                        ),
+                    timestamp =
+                        now,
+                    type =
+                        type,
+                    detail =
+                        detail,
+                    evidence =
+                        evidence
+                )
+
+            val updated =
+                (
+                    listOf(event) +
+                        _events.value
+                    )
+                    .take(
+                        MAX_EVENTS
                     )
 
-                val updated =
-                    (
-                        listOf(event) +
-                            _events.value
-                        )
-                        .take(
-                            MAX_EVENTS
-                        )
-
-                persist(updated)
-                _events.value =
-                    updated
-            }
+            persistAndPublish(updated)
         }
     }
 
-    fun clear() {
-        scope.launch {
-            mutex.withLock {
-                persist(
-                    emptyList()
-                )
+    fun clear(): Job = scope.launch {
+        mutex.withLock {
+            if (_historyHealth.value != EventHistoryHealth.READY) return@withLock
+            persistAndPublish(emptyList())
+        }
+    }
 
-                _events.value =
-                    emptyList()
-            }
+    private fun persistAndPublish(updated: List<AlarmEvent>) {
+        try {
+            persist(updated)
+            _events.value = updated
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // History storage must not terminate the protection process. Do not
+            // publish uncommitted changes or overwrite an uncertain history.
+            // Reopening the process re-reads the durable state.
+            _historyHealth.value = EventHistoryHealth.WRITE_FAILED
         }
     }
 
@@ -127,11 +143,9 @@ class EventRepository(context: Context) {
     private fun loadFromDisk():
         List<AlarmEvent> {
 
-        if (!file.exists()) {
-            return emptyList()
-        }
-
-        return runCatching {
+        // AtomicFile.openRead recovers a legacy .bak even if the primary
+        // does not exist. Never infer first-run from the primary alone.
+        return try {
             val raw =
                 atomicFile
                     .openRead()
@@ -198,10 +212,24 @@ class EventRepository(context: Context) {
                     )
                 }
             }
+        } catch (_: FileNotFoundException) {
+            // File.exists() is false both for missing and indeterminate
+            // paths. Only positively established absence is a fresh history.
+            val definitelyAbsent = try {
+                listOf(file, File(file.path + ".bak"), File(file.path + ".new"))
+                    .all { Files.notExists(it.toPath(), LinkOption.NOFOLLOW_LINKS) }
+            } catch (_: SecurityException) {
+                false
+            }
+            if (!definitelyAbsent) {
+                _historyHealth.value = EventHistoryHealth.READ_FAILED
+            }
+            emptyList()
+        } catch (_: Exception) {
+            // Preserve an unreadable history: no implicit repair or overwrite.
+            _historyHealth.value = EventHistoryHealth.READ_FAILED
+            emptyList()
         }
-            .getOrDefault(
-                emptyList()
-            )
     }
 
     private fun persist(
@@ -243,18 +271,13 @@ class EventRepository(context: Context) {
             array.put(json)
         }
 
+        val expectedBytes = array.toString().toByteArray(Charsets.UTF_8)
         val output =
             atomicFile
                 .startWrite()
 
         try {
-            output.write(
-                array
-                    .toString()
-                    .toByteArray(
-                        Charsets.UTF_8
-                    )
-            )
+            output.write(expectedBytes)
 
             atomicFile
                 .finishWrite(
@@ -270,6 +293,15 @@ class EventRepository(context: Context) {
                 )
 
             throw throwable
+        }
+        // AtomicFile.finishWrite may log a failed rename rather than throw.
+        // Confirm the retained contents before exposing this history.
+        val retainedMatches = atomicFile.openRead().buffered().use { input ->
+            expectedBytes.all { input.read() == (it.toInt() and 0xff) } &&
+                input.read() == -1
+        }
+        check(retainedMatches) {
+            "Event history write could not be verified"
         }
     }
 

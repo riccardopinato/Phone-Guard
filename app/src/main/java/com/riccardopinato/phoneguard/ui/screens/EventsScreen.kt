@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.riccardopinato.phoneguard.R
+import com.riccardopinato.phoneguard.data.EventHistoryHealth
 import com.riccardopinato.phoneguard.data.EventRepository
 import com.riccardopinato.phoneguard.data.IncidentSession
 import com.riccardopinato.phoneguard.data.IncidentSessionEngine
@@ -63,6 +64,9 @@ fun EventsScreen(
     val events by
         eventRepository.events
             .collectAsStateWithLifecycle()
+
+    val historyHealth by eventRepository.historyHealth.collectAsStateWithLifecycle()
+    val historyReady = historyHealth == EventHistoryHealth.READY
 
     val sessions = remember(events) { IncidentSessionEngine.build(events) }
     var onlyAlarms by remember { mutableStateOf(false) }
@@ -132,7 +136,7 @@ fun EventsScreen(
             }
 
             if (
-                events.isNotEmpty()
+                events.isNotEmpty() && historyReady
             ) {
                 TextButton(
                     onClick =
@@ -152,6 +156,20 @@ fun EventsScreen(
                             OmniDanger
                     )
                 }
+            }
+        }
+
+        if (!historyReady) {
+            UtilityPanel {
+                Text(
+                    text = stringResource(
+                        if (historyHealth == EventHistoryHealth.READ_FAILED)
+                            R.string.events_history_read_failed
+                        else R.string.events_history_write_failed
+                    ),
+                    modifier = Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
         }
 
@@ -187,9 +205,7 @@ fun EventsScreen(
             }
         }
 
-        if (
-            events.isEmpty()
-        ) {
+        if (events.isEmpty() && historyReady) {
             UtilityPanel {
                 Column(
                     modifier =
@@ -232,7 +248,7 @@ fun EventsScreen(
                     )
                 }
             }
-        } else {
+        } else if (events.isNotEmpty()) {
             LazyColumn(
                 contentPadding =
                     PaddingValues(
@@ -346,7 +362,7 @@ fun EventsScreen(
             }
         }
     }
-    if (confirmClear) {
+    if (confirmClear && historyReady) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text(stringResource(R.string.events_clear_confirm_title)) },

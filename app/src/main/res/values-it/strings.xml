@@ -46,6 +46,8 @@
     <string name="events_kicker">CRONOLOGIA</string>
     <string name="events_title">Eventi</string>
     <string name="events_clear">Cancella</string>
+    <string name="events_history_read_failed">Impossibile leggere la cronologia eventi. Il file esistente non è stato sovrascritto. La registrazione è sospesa per questa sessione. Controlla lo stato dell’allarme nella schermata di protezione.</string>
+    <string name="events_history_write_failed">Impossibile salvare o verificare la cronologia eventi. Viene mostrata l’ultima cronologia confermata, se disponibile. La registrazione è sospesa per questa sessione. Controlla lo stato dell’allarme nella schermata di protezione.</string>
     <string name="events_empty_title">Nessun evento</string>
     <string name="events_empty_text">Le attivazioni e i rilevamenti compariranno qui.</string>
     <string name="event_arming">Armamento avviato</string>
