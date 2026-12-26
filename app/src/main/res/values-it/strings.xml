@@ -448,4 +448,9 @@
     <string name="auto_guard_state_unavailable">Standby non disponibile</string>
     <string name="auto_guard_state_protection">Protezione attiva (manuale o automatica)</string>
     <string name="auto_guard_state_activating">Attivazione o calibrazione della protezione in corso</string>
+    <string name="check_channel_available">Consentite dalle impostazioni attuali; consegna non verificata</string>
+    <string name="check_channel_app_blocked">Notifiche dell’app disattivate</string>
+    <string name="check_channel_blocked">Canale disattivato nelle impostazioni Android</string>
+    <string name="check_channel_not_initialized">Canale non inizializzato; verifica dopo una normale attivazione</string>
+    <string name="check_channel_unknown">Impossibile verificare le impostazioni delle notifiche</string>
 </resources>

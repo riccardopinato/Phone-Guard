@@ -442,4 +442,9 @@
     <string name="auto_guard_state_unavailable">Espera indisponível</string>
     <string name="auto_guard_state_protection">Proteção ativa (manual ou automática)</string>
     <string name="auto_guard_state_activating">A proteção está a ativar ou calibrar</string>
+    <string name="check_channel_available">Permitidas pelas definições atuais; entrega não verificada</string>
+    <string name="check_channel_app_blocked">Notificações da aplicação desativadas</string>
+    <string name="check_channel_blocked">Canal desativado nas definições do Android</string>
+    <string name="check_channel_not_initialized">Canal não inicializado; verifique após uma ativação normal</string>
+    <string name="check_channel_unknown">Não foi possível verificar as definições de notificações</string>
 </resources>
