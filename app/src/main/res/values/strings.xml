@@ -46,6 +46,8 @@
     <string name="events_kicker">HISTORY</string>
     <string name="events_title">Events</string>
     <string name="events_clear">Clear</string>
+    <string name="events_history_read_failed">Event history could not be read. The existing file has not been overwritten. Recording is paused for this app session. Check the protection screen for alarm status.</string>
+    <string name="events_history_write_failed">Event history could not be saved or verified. The last confirmed history is shown, if available. Recording is paused for this app session. Check the protection screen for alarm status.</string>
     <string name="events_empty_title">No events</string>
     <string name="events_empty_text">Protection activations and detections will appear here.</string>
     <string name="event_arming">Arming started</string>
@@ -448,4 +450,9 @@
     <string name="auto_guard_state_unavailable">Standby unavailable</string>
     <string name="auto_guard_state_protection">Protection active (manual or automatic)</string>
     <string name="auto_guard_state_activating">Automatic protection is starting or calibrating</string>
+    <string name="check_channel_available">Allowed by current settings; delivery not verified</string>
+    <string name="check_channel_app_blocked">App notifications disabled</string>
+    <string name="check_channel_blocked">Channel disabled in Android settings</string>
+    <string name="check_channel_not_initialized">Channel not initialized; check again after a normal activation</string>
+    <string name="check_channel_unknown">Notification settings could not be verified</string>
 </resources>

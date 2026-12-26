@@ -46,6 +46,8 @@
     <string name="events_kicker">HISTORIQUE</string>
     <string name="events_title">Événements</string>
     <string name="events_clear">Effacer</string>
+    <string name="events_history_read_failed">Impossible de lire l’historique des événements. Le fichier existant n’a pas été écrasé. L’enregistrement est suspendu pour cette session. Consultez l’état de l’alarme sur l’écran de protection.</string>
+    <string name="events_history_write_failed">Impossible d’enregistrer ou de vérifier l’historique des événements. Le dernier historique confirmé est affiché, si disponible. L’enregistrement est suspendu pour cette session. Consultez l’état de l’alarme sur l’écran de protection.</string>
     <string name="events_empty_title">Aucun événement</string>
     <string name="events_empty_text">Les activations et détections de protection apparaîtront ici.</string>
     <string name="event_arming">Armement démarré</string>
@@ -442,4 +444,9 @@
     <string name="auto_guard_state_unavailable">Veille indisponible</string>
     <string name="auto_guard_state_protection">Protection active (manuelle ou automatique)</string>
     <string name="auto_guard_state_activating">Activation ou calibrage de la protection en cours</string>
+    <string name="check_channel_available">Autorisées par les paramètres actuels ; réception non vérifiée</string>
+    <string name="check_channel_app_blocked">Notifications de l’application désactivées</string>
+    <string name="check_channel_blocked">Canal désactivé dans les paramètres Android</string>
+    <string name="check_channel_not_initialized">Canal non initialisé ; vérifiez après une activation normale</string>
+    <string name="check_channel_unknown">Impossible de vérifier les paramètres de notification</string>
 </resources>

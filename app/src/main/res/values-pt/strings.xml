@@ -46,6 +46,8 @@
     <string name="events_kicker">HISTÓRICO</string>
     <string name="events_title">Eventos</string>
     <string name="events_clear">Limpar</string>
+    <string name="events_history_read_failed">Não foi possível ler o histórico de eventos. O ficheiro existente não foi sobrescrito. O registo fica suspenso nesta sessão. Consulte o estado do alarme no ecrã de proteção.</string>
+    <string name="events_history_write_failed">Não foi possível guardar ou verificar o histórico de eventos. É mostrado o último histórico confirmado, se disponível. O registo fica suspenso nesta sessão. Consulte o estado do alarme no ecrã de proteção.</string>
     <string name="events_empty_title">Sem eventos</string>
     <string name="events_empty_text">As ativações e deteções de proteção aparecerão aqui.</string>
     <string name="event_arming">Ativação iniciada</string>
@@ -442,4 +444,9 @@
     <string name="auto_guard_state_unavailable">Espera indisponível</string>
     <string name="auto_guard_state_protection">Proteção ativa (manual ou automática)</string>
     <string name="auto_guard_state_activating">A proteção está a ativar ou calibrar</string>
+    <string name="check_channel_available">Permitidas pelas definições atuais; entrega não verificada</string>
+    <string name="check_channel_app_blocked">Notificações da aplicação desativadas</string>
+    <string name="check_channel_blocked">Canal desativado nas definições do Android</string>
+    <string name="check_channel_not_initialized">Canal não inicializado; verifique após uma ativação normal</string>
+    <string name="check_channel_unknown">Não foi possível verificar as definições de notificações</string>
 </resources>
