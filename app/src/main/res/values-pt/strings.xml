@@ -46,6 +46,8 @@
     <string name="events_kicker">HISTÓRICO</string>
     <string name="events_title">Eventos</string>
     <string name="events_clear">Limpar</string>
+    <string name="events_history_read_failed">Não foi possível ler o histórico de eventos. O ficheiro existente não foi sobrescrito. O registo fica suspenso nesta sessão. Consulte o estado do alarme no ecrã de proteção.</string>
+    <string name="events_history_write_failed">Não foi possível guardar ou verificar o histórico de eventos. É mostrado o último histórico confirmado, se disponível. O registo fica suspenso nesta sessão. Consulte o estado do alarme no ecrã de proteção.</string>
     <string name="events_empty_title">Sem eventos</string>
     <string name="events_empty_text">As ativações e deteções de proteção aparecerão aqui.</string>
     <string name="event_arming">Ativação iniciada</string>
