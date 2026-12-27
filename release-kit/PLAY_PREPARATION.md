@@ -21,3 +21,13 @@ Flag dichiarati dal sorgente, da verificare su AAB: {"accounts":false,"ads":fals
 ## P2 — descrizioni preliminari (10/12/2026)
 
 La bozza IT/EN `release-kit/PLAY_LISTING_DRAFT.md` è costruita sul codice presente su `main` 0.9.7, non costituisce promozione o accettazione di store_listing. È soggetta alla verifica del titolare, a QA fisica e alle dichiarazioni Android FGS, sensori e dati sul pacchetto esatto. La scelta free/paid non è stata effettuata dall'agente. Tutti i gate applicabili restano `NOT_VERIFIED`.
+
+## Delta source-only — permessi, SDK e backup (27/12/2026)
+
+Riferimento esatto `main@46d3b339e116e223eb6236f961286143c0f9c17b`; non prova del candidato firmato o del traffico SDK.
+- `app/src/main/AndroidManifest.xml` (`45e57794b0c8c43700f6535f18d0b7b42406680b`) dichiara ACTIVITY_RECOGNITION e variante Play Services fino ad API 28, CAMERA, USE_BIOMETRIC, notifiche, wake lock, boot, FGS specialUse e modifica audio. Dichiara inoltre il sottotipo FGS per protezione attivata dall'utente, standby opzionale condiviso per auto-arm in carica e Adaptive Auto Guard (finestre sensoriali dopo screen-off). Le dichiarazioni e il video devono mostrare i percorsi reali, disattivazione e condizioni di stop; non equivalgono a promessa di antintrusione garantita.
+- `app/build.gradle.kts` (`e776dd6892e8050b6e364ef1ddb133e21bc5fefa`) include Play Services Location 21.4.0: il manifest sorgente non dichiara GPS/location; la dipendenza supporta il contesto attività opzionale descritto nella bozza tecnica. Verificare SDK transitivi, richieste effettive, rete e dinamiche di consenso, senza dedurre assenza di raccolta dal manifest.
+- `app/src/main/res/xml/backup_rules.xml` (`c231d6c367ebbd9962debd2063d1ab5df3ed4fbd`) e `app/src/main/res/xml/data_extraction_rules.xml` (`039ca2f50af40fb63b2704ead0440b2cd58dcf26`) sono attivate nel manifest con allowBackup=true. Includono solo datastore/phone_guard_settings.preferences_pb; escludono datastore sicurezza, events.json, sessione runtime e lease volume. Il cloud backup ha disableIfNoEncryptionCapabilities=false: non affermare che le preferenze incluse siano sempre cifrate dal trasporto. Provare cloud backup e device transfer separatamente, verifica assenza di sicurezza/sessione/storico e non confondere con condivisione volontaria dei report.
+- La bozza PRIVACY_POLICY_DRAFT_0_9_7.md resta tale; riconciliare il testo sul bundle effettivo, control-flow Android/OEM e SDK prima della Console. URL e gate del Release Kit non cambiano.
+
+Nessun gate chiuso o dichiarazione legale approvata.
