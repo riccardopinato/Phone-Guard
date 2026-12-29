@@ -6,10 +6,12 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
+import android.widget.Toast
 import com.riccardopinato.phoneguard.MainActivity
 import com.riccardopinato.phoneguard.PhoneGuardApp
 import com.riccardopinato.phoneguard.R
 import com.riccardopinato.phoneguard.activation.ActivationOutcome
+import com.riccardopinato.phoneguard.activation.ActivationBlockReason
 import com.riccardopinato.phoneguard.activation.ActivationSource
 import com.riccardopinato.phoneguard.activation.ProtectionActivationCoordinator
 import com.riccardopinato.phoneguard.service.AlarmStateStore
@@ -53,7 +55,7 @@ class PhoneGuardTileService :
                     .first()
 
             when (
-                ProtectionActivationCoordinator
+                val outcome = ProtectionActivationCoordinator
                     .requestArm(
                         context =
                             this@PhoneGuardTileService,
@@ -66,8 +68,16 @@ class PhoneGuardTileService :
                 ActivationOutcome.Started ->
                     refreshTile()
 
-                is ActivationOutcome.Blocked ->
+                is ActivationOutcome.Blocked -> {
+                    if (outcome.reason == ActivationBlockReason.SERVICE_START_REJECTED) {
+                        Toast.makeText(
+                            this@PhoneGuardTileService,
+                            R.string.activation_block_service_start,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                     openAppSecurely()
+                }
             }
         }
     }
