@@ -287,6 +287,7 @@
     <string name="activation_block_active">La protección ya está activa.</string>
     <string name="activation_block_notifications">Activa las notificaciones antes de armar la protección.</string>
     <string name="activation_block_camera">El permiso de cámara solo se usa para la alarma con flash configurada.</string>
+    <string name="activation_block_service_start">No se pudo iniciar la protección. Abre Phone Guard e inténtalo de nuevo.</string>
     <string name="charging_connect_first">Conecta el cargador antes de armar Charging Guard.</string>
     <string name="mode_charging_description">Protege el teléfono mientras carga: desconectar la alimentación inicia la verificación del propietario y puede activar la alarma.</string>
     <string name="presets_title">ESCENARIOS</string>
