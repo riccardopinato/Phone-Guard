@@ -149,6 +149,9 @@ fun AlarmScreen(
                 .activation_block_accessory
         )
 
+    val activationStartRejectedMessage =
+        stringResource(R.string.activation_block_service_start)
+
     fun activationMessage(
         reason: ActivationBlockReason
     ): String =
@@ -176,6 +179,9 @@ fun AlarmScreen(
 
             ActivationBlockReason.CAMERA_PERMISSION ->
                 activationCameraMessage
+
+            ActivationBlockReason.SERVICE_START_REJECTED ->
+                activationStartRejectedMessage
         }
 
     val hasPin by

@@ -2,11 +2,14 @@ package com.riccardopinato.phoneguard
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import com.riccardopinato.phoneguard.activation.ActivationSource
+import com.riccardopinato.phoneguard.activation.ActivationOutcome
+import com.riccardopinato.phoneguard.activation.ActivationBlockReason
 import com.riccardopinato.phoneguard.activation.ProtectionActivationCoordinator
 import com.riccardopinato.phoneguard.auth.BiometricAuthManager
 import com.riccardopinato.phoneguard.service.ProtectionForegroundService
@@ -101,7 +104,7 @@ class MainActivity : FragmentActivity() {
                     .settings
                     .first()
 
-            ProtectionActivationCoordinator
+            val outcome = ProtectionActivationCoordinator
                 .requestArm(
                     context =
                         this@MainActivity,
@@ -110,6 +113,13 @@ class MainActivity : FragmentActivity() {
                     source =
                         source
                 )
+            if (outcome == ActivationOutcome.Blocked(ActivationBlockReason.SERVICE_START_REJECTED)) {
+                Toast.makeText(
+                    this@MainActivity,
+                    R.string.activation_block_service_start,
+                    Toast.LENGTH_LONG
+                ).show()
+            }
         }
     }
 

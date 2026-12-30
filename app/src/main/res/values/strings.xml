@@ -287,6 +287,7 @@
     <string name="activation_block_active">Protection is already active.</string>
     <string name="activation_block_notifications">Enable notifications before arming protection.</string>
     <string name="activation_block_camera">Camera permission is required only for the configured flash alarm.</string>
+    <string name="activation_block_service_start">Protection could not be started. Open Phone Guard and try again.</string>
     <string name="charging_connect_first">Connect the charger before arming Charging Guard.</string>
     <string name="mode_charging_description">Protects a phone left charging: unplugging external power starts owner verification and can trigger the alarm.</string>
     <string name="presets_title">SCENARIOS</string>

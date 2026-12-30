@@ -36,7 +36,8 @@ enum class ActivationBlockReason {
     CHARGER_NOT_CONNECTED,
     ACCESSORY_NOT_CONNECTED,
     NOTIFICATION_PERMISSION,
-    CAMERA_PERMISSION
+    CAMERA_PERMISSION,
+    SERVICE_START_REJECTED
 }
 
 sealed interface ActivationOutcome {
@@ -56,6 +57,24 @@ sealed interface SmartActivationOutcome {
         val reason: ActivationBlockReason,
         val decision: SmartArmDecision? = null
     ) : SmartActivationOutcome
+}
+
+// Android may reject a foreground-service launch after admission succeeds.
+internal fun dispatchProtectionStart(
+    admission: ActivationOutcome,
+    start: () -> Unit
+): ActivationOutcome {
+    if (admission != ActivationOutcome.Started) return admission
+    return try {
+        start()
+        ActivationOutcome.Started
+    } catch (cancelled: java.util.concurrent.CancellationException) {
+        throw cancelled
+    } catch (_: IllegalStateException) {
+        ActivationOutcome.Blocked(ActivationBlockReason.SERVICE_START_REJECTED)
+    } catch (_: SecurityException) {
+        ActivationOutcome.Blocked(ActivationBlockReason.SERVICE_START_REJECTED)
+    }
 }
 
 object ProtectionActivationCoordinator {
@@ -196,15 +215,13 @@ object ProtectionActivationCoordinator {
                 mode = mode
             )
 
-        if (outcome == ActivationOutcome.Started) {
+        return dispatchProtectionStart(outcome) {
             ProtectionForegroundService.arm(
                 context = context,
                 mode = mode,
                 source = source
             )
         }
-
-        return outcome
     }
 
     suspend fun requestSmartArm(
