@@ -74,7 +74,16 @@ class PocketProtectionController(
                     capabilities.hasProximity
             )
 
-        sensors.start(SamplingMode.NORMAL)
+        if (!sensors.start(SamplingMode.NORMAL, requiredMode = mode)) {
+            calibrationCollector = null
+            onError(
+                appContext.getString(
+                    R.string.svc_sensors_insufficient,
+                    mode.name
+                )
+            )
+            return
+        }
 
         calibrationJob =
             scope.launch {
@@ -120,13 +129,20 @@ class PocketProtectionController(
             return false
         }
 
+        if (!sensors.start(
+                SamplingMode.NORMAL,
+                requiredMode = settings.mode,
+                requiredProfile = profile
+            )
+        ) {
+            return false
+        }
+
         engine =
             SmartProtectionEngine(
                 settings = settings,
                 profile = profile
             )
-
-        sensors.start(SamplingMode.NORMAL)
         return true
     }
 
