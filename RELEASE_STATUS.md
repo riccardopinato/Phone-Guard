@@ -1,6 +1,6 @@
 # RELEASE_STATUS.md
 
-**Version truth: 0.9.7 / versionCode 9**
+**Version truth: 0.9.7 / versionCode 10**
 
 This file separates implemented software from certification evidence.
 

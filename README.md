@@ -2,7 +2,7 @@
 
 Phone Guard is a standalone native Android anti-theft / anti-tampering utility with six protection modes: Table, Pocket, Bag, Charging, Accessory and Journey.
 
-**Version truth: 0.9.7 / versionCode 9**
+**Version truth: 0.9.7 / versionCode 10**
 
 ## Factory baseline
 
