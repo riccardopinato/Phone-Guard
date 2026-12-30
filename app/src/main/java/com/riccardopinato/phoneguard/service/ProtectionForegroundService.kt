@@ -105,6 +105,7 @@ class ProtectionForegroundService : Service() {
     }
 
     private var hasReceivedLifecycleCommand = false
+    private val failureCleanupOwnership = FailureCleanupOwnership()
     private var armingJob: Job? = null
     private var ownerCheckJob: Job? = null
     private var journeyJob: Job? = null
@@ -529,6 +530,8 @@ class ProtectionForegroundService : Service() {
             return
         }
 
+        // A new activation must not inherit any earlier delayed error cleanup.
+        failureCleanupOwnership.invalidate()
         adaptiveAutoJob?.cancel()
         adaptiveAutoJob = null
         mobilityMonitor.stop()
@@ -2170,6 +2173,7 @@ class ProtectionForegroundService : Service() {
     private fun disarm(
         addDisarmEvent: Boolean = true
     ) {
+        failureCleanupOwnership.invalidate()
         val previous =
             AlarmStateStore.state
                 .value.phase
@@ -2691,11 +2695,14 @@ class ProtectionForegroundService : Service() {
             message
         )
 
+        val cleanupTicket = failureCleanupOwnership.begin()
         serviceScope.launch {
             delay(1_500)
-            disarm(
-                addDisarmEvent = false
-            )
+            // Standby can keep this service alive after the failed activation
+            // is canceled. Only its still-current ERROR may be cleaned up.
+            if (failureCleanupOwnership.claim(cleanupTicket, AlarmStateStore.state.value.phase)) {
+                disarm(addDisarmEvent = false)
+            }
         }
     }
 
@@ -3001,6 +3008,7 @@ class ProtectionForegroundService : Service() {
             )
 
     override fun onDestroy() {
+        failureCleanupOwnership.invalidate()
         AutoGuardRuntimeStore.update(AutoGuardRuntimePhase.OFF)
         mobilityMonitor.stop()
         adaptiveAutoJob?.cancel()
