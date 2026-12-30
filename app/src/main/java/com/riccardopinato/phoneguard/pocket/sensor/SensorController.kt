@@ -8,6 +8,7 @@ import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.os.SystemClock
+import com.riccardopinato.phoneguard.pocket.model.CalibrationProfile
 import com.riccardopinato.phoneguard.pocket.model.GuardMode
 import com.riccardopinato.phoneguard.pocket.model.SensorCapabilities
 import com.riccardopinato.phoneguard.pocket.model.SensorSnapshot
@@ -50,6 +51,8 @@ class SensorController(
         if (light == null) null else Float.POSITIVE_INFINITY
     private var proximityNear: Boolean? = null
     private var registered = false
+    private var cleanupPending = false
+    private var registeredCapabilities: SensorCapabilities? = null
     private var samplingMode = SamplingMode.NORMAL
     private var accelerometerObserved = false
     private var proximityObserved = false
@@ -58,19 +61,45 @@ class SensorController(
 
     val capabilities = detectCapabilities(appContext)
 
-    fun start(mode: SamplingMode = SamplingMode.NORMAL) {
+    fun start(
+        mode: SamplingMode = SamplingMode.NORMAL,
+        requiredMode: GuardMode? = null,
+        requiredProfile: CalibrationProfile? = null
+    ): Boolean {
+        if (cleanupPending && !unregisterAndReset()) return false
         if (registered) {
             setSamplingMode(mode)
-            return
+            return requiredMode == null ||
+                registeredCapabilities?.canRunRegistered(requiredMode, requiredProfile) == true
         }
         samplingMode = mode
-        registerAll()
+        val accepted = registerAll(guardInitialRegistration = requiredMode != null)
+        if (requiredMode != null && !accepted.canRunRegistered(requiredMode, requiredProfile)) {
+            // The platform can reject a present sensor. Roll back any partial
+            // enrollment; no snapshot is delivered or protection "armed".
+            unregisterAndReset()
+            return false
+        }
+        registeredCapabilities = accepted
         registered = true
+        return true
     }
 
     fun stop() {
-        if (!registered) return
-        sensorManager.unregisterListener(this)
+        if (!registered && !cleanupPending) return
+        unregisterAndReset()
+    }
+
+    private fun unregisterAndReset(): Boolean {
+        // Invalidate delivery first, even if Android refuses cleanup.
+        registered = false
+        registeredCapabilities = null
+        cleanupPending = try {
+            sensorManager.unregisterListener(this)
+            false
+        } catch (_: RuntimeException) {
+            true
+        }
         motionDetector.reset()
         rotationDetector.reset()
         currentLux = if (light == null) null else Float.POSITIVE_INFINITY
@@ -79,50 +108,46 @@ class SensorController(
         proximityObserved = false
         lightObserved = false
         gyroscopeObserved = false
-        registered = false
+        return !cleanupPending
     }
 
     fun setSamplingMode(value: SamplingMode) {
         if (!registered || samplingMode == value) return
         samplingMode = value
         sensorManager.unregisterListener(this)
-        registerAll()
+        registeredCapabilities = registerAll()
     }
 
-    private fun registerAll() {
-        proximity?.let {
-            sensorManager.registerListener(
-                this,
-                it,
-                SensorManager.SENSOR_DELAY_NORMAL
-            )
+    private fun registerAll(
+        guardInitialRegistration: Boolean = false
+    ): SensorCapabilities {
+        fun register(sensor: Sensor?, period: Int): Boolean {
+            if (sensor == null) return false
+            val enroll = { sensorManager.registerListener(this, sensor, period) }
+            return if (guardInitialRegistration) initialRegistrationAccepted(enroll) else enroll()
         }
 
-        light?.let {
-            sensorManager.registerListener(
-                this,
-                it,
-                SensorManager.SENSOR_DELAY_NORMAL
-            )
-        }
+        val proximityAccepted = register(proximity, SensorManager.SENSOR_DELAY_NORMAL)
+        val lightAccepted = register(light, SensorManager.SENSOR_DELAY_NORMAL)
 
         val periodUs = when (samplingMode) {
             SamplingMode.LOW_POWER -> 120_000
             SamplingMode.NORMAL -> 60_000
             SamplingMode.ALERT -> 20_000
         }
+        val accelerometerAccepted = register(accelerometer, periodUs)
+        val gyroscopeAccepted = register(gyroscope, periodUs)
 
-        accelerometer?.let {
-            sensorManager.registerListener(this, it, periodUs)
-        }
-
-        gyroscope?.let {
-            sensorManager.registerListener(this, it, periodUs)
-        }
+        return capabilities.withAcceptedRegistrations(
+            proximity = proximityAccepted,
+            light = lightAccepted,
+            accelerometer = accelerometerAccepted,
+            gyroscope = gyroscopeAccepted
+        )
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
-        if (event == null) return
+        if (!registered || event == null) return
         val now = SystemClock.elapsedRealtime()
 
         when (event.sensor.type) {
