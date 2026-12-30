@@ -4,6 +4,8 @@ import com.riccardopinato.phoneguard.model.ProtectionMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import java.util.UUID
 
 enum class AlarmPhase {
     DISARMED,
@@ -25,8 +27,24 @@ data class AlarmRuntimeState(
     val detectorState: String? = null,
     val ownerCheckDeadline: Long? = null,
     val journeyEndsAt: Long? = null,
-    val triggeredAt: Long? = null
+    val triggeredAt: Long? = null,
+    val preArmCancellationId: String? = null
 )
+
+/** No-auth cancellation is confined to the same fresh, still-preparing activation.
+ * Restoration or re-calibration after a protected state must remain authenticated.
+ */
+internal object PreArmCancellationPolicy {
+    fun isPreparing(phase: AlarmPhase): Boolean =
+        phase == AlarmPhase.ARMING ||
+            phase == AlarmPhase.CALIBRATING ||
+            phase == AlarmPhase.ERROR
+
+    fun canCancel(current: AlarmRuntimeState, requestedId: String?): Boolean =
+        requestedId != null &&
+            requestedId == current.preArmCancellationId &&
+            isPreparing(current.phase)
+}
 
 object AlarmStateStore {
 
@@ -36,8 +54,22 @@ object AlarmStateStore {
     val state: StateFlow<AlarmRuntimeState> =
         _state.asStateFlow()
 
+    // Only the fresh beginArming path grants a process-local cancellation ID.
+    // Saved sessions do not prove that a later calibration was never protected.
+    internal fun beginFreshPreArm(value: AlarmRuntimeState) {
+        require(value.phase == AlarmPhase.ARMING)
+        _state.value = value.copy(preArmCancellationId = UUID.randomUUID().toString())
+    }
+
     fun update(value: AlarmRuntimeState) {
-        _state.value = value
+        _state.update { current ->
+            value.copy(
+                preArmCancellationId = current.preArmCancellationId?.takeIf {
+                    PreArmCancellationPolicy.isPreparing(current.phase) &&
+                        PreArmCancellationPolicy.isPreparing(value.phase)
+                }
+            )
+        }
     }
 
     fun reset() {

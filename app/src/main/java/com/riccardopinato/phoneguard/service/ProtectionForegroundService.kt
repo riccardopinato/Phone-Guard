@@ -104,6 +104,7 @@ class ProtectionForegroundService : Service() {
             .container
     }
 
+    private var hasReceivedLifecycleCommand = false
     private var armingJob: Job? = null
     private var ownerCheckJob: Job? = null
     private var journeyJob: Job? = null
@@ -363,6 +364,9 @@ class ProtectionForegroundService : Service() {
         flags: Int,
         startId: Int
     ): Int {
+        if (intent?.action != ACTION_CANCEL_PRE_ARM) {
+            hasReceivedLifecycleCommand = true
+        }
         when (intent?.action) {
             ACTION_ARM -> {
                 val mode =
@@ -464,6 +468,24 @@ class ProtectionForegroundService : Service() {
                 }
             }
 
+            ACTION_CANCEL_PRE_ARM -> {
+                if (PreArmCancellationPolicy.canCancel(
+                        current = AlarmStateStore.state.value,
+                        requestedId = intent.getStringExtra(EXTRA_PRE_ARM_CANCELLATION_ID)
+                    )
+                ) {
+                    disarm()
+                } else if (!hasReceivedLifecycleCommand &&
+                    AlarmStateStore.state.value.phase == AlarmPhase.DISARMED
+                ) {
+                    // A stale intent can recreate a stopped service. Do not clear
+                    // any saved session or affect an already running standby.
+                    // A newer start ID, if present, must still be admitted.
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
+            }
+
             ACTION_DISARM ->
                 disarm()
 
@@ -518,7 +540,7 @@ class ProtectionForegroundService : Service() {
         activeActivationSource =
             source
 
-        AlarmStateStore.update(
+        AlarmStateStore.beginFreshPreArm(
             AlarmRuntimeState(
                 phase = AlarmPhase.ARMING,
                 mode = mode,
@@ -3025,6 +3047,12 @@ class ProtectionForegroundService : Service() {
         private const val ACTION_ARM =
             "com.riccardopinato.phoneguard.action.ARM"
 
+        private const val ACTION_CANCEL_PRE_ARM =
+            "com.riccardopinato.phoneguard.action.CANCEL_PRE_ARM"
+
+        private const val EXTRA_PRE_ARM_CANCELLATION_ID =
+            "pre_arm_cancellation_id"
+
         private const val ACTION_DISARM =
             "com.riccardopinato.phoneguard.action.DISARM"
 
@@ -3125,6 +3153,15 @@ class ProtectionForegroundService : Service() {
             } else {
                 runCatching { context.startService(intent) }
             }
+        }
+
+        internal fun cancelPreArm(context: Context, cancellationId: String) {
+            if (!PreArmCancellationPolicy.canCancel(AlarmStateStore.state.value, cancellationId)) return
+            val intent = Intent(context, ProtectionForegroundService::class.java)
+                .setAction(ACTION_CANCEL_PRE_ARM)
+                .putExtra(EXTRA_PRE_ARM_CANCELLATION_ID, cancellationId)
+
+            runCatching { context.startService(intent) }
         }
 
         fun disarm(

@@ -585,9 +585,14 @@ fun AlarmScreen(
 
                     AlarmPhase.ARMING,
                     AlarmPhase.CALIBRATING,
-                    AlarmPhase.ERROR ->
-                        ProtectionForegroundService
-                            .disarm(context)
+                    AlarmPhase.ERROR -> {
+                        val cancellationId = runtime.preArmCancellationId
+                        if (cancellationId != null) {
+                            ProtectionForegroundService.cancelPreArm(context, cancellationId)
+                        } else {
+                            onRequestDisarm()
+                        }
+                    }
 
                     AlarmPhase.ARMED,
                     AlarmPhase.OWNER_CHECK,
@@ -2021,15 +2026,18 @@ private fun actionLabel(
             )
 
         AlarmPhase.ARMING ->
-            stringResource(
-                R.string.action_cancel_countdown,
-                runtime.countdownSeconds
-            )
+            if (runtime.preArmCancellationId != null) {
+                stringResource(R.string.action_cancel_countdown, runtime.countdownSeconds)
+            } else {
+                stringResource(R.string.action_unlock_disarm)
+            }
 
         AlarmPhase.CALIBRATING ->
-            stringResource(
-                R.string.action_cancel_calibration
-            )
+            if (runtime.preArmCancellationId != null) {
+                stringResource(R.string.action_cancel_calibration)
+            } else {
+                stringResource(R.string.action_unlock_disarm)
+            }
 
         AlarmPhase.ARMED ->
             stringResource(
@@ -2048,9 +2056,11 @@ private fun actionLabel(
             )
 
         AlarmPhase.ERROR ->
-            stringResource(
-                R.string.action_close
-            )
+            if (runtime.preArmCancellationId != null) {
+                stringResource(R.string.action_close)
+            } else {
+                stringResource(R.string.action_unlock_disarm)
+            }
     }
 
 @Composable

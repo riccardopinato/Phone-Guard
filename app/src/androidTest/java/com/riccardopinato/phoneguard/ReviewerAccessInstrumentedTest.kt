@@ -193,12 +193,54 @@ class ReviewerAccessInstrumentedTest {
                     rule.onAllNodesWithText(text(R.string.pin_required_title)).fetchSemanticsNodes().isEmpty()
                 }
 
-                // Second tap actually starts protection. Observe real service state,
-                // never inject an armed state or call the arm function from the test.
+                // A fresh countdown is cancelable without re-entering the PIN.
+                // Keep the 15-second countdown long enough for a deterministic
+                // observed runtime token, not a race against test automation.
+                runBlocking { repository.setCountdown(15) }
                 tap(arm, scroll = true)
-                rule.waitUntil(20_000L) {
+                rule.waitUntil(10_000L) {
+                    val current = AlarmStateStore.state.value
+                    current.phase == AlarmPhase.ARMING && current.preArmCancellationId != null
+                }
+                val canceledId = requireNotNull(AlarmStateStore.state.value.preArmCancellationId)
+                instrumentation.runOnMainSync {
+                    ProtectionForegroundService.cancelPreArm(app, canceledId)
+                }
+                rule.waitUntil(15_000L) {
+                    AlarmStateStore.state.value.phase == AlarmPhase.DISARMED && !protectionServiceRunning()
+                }
+                assertNull(container.sessionStateRepository.read())
+                rule.waitUntil(15_000L) {
+                    container.eventRepository.events.value.any { it.type == AlarmEventType.CANCELED }
+                }
+                waitForText(text(R.string.home_status_unprotected))
+
+                // New activation still requires the ordinary authenticated
+                // disarm. Inject only the old synthetic command, bypassing
+                // the sender-side optimization to exercise service admission.
+                runBlocking { repository.setCountdown(10) }
+                tap(arm, scroll = true)
+                rule.waitUntil(10_000L) {
+                    val current = AlarmStateStore.state.value
+                    current.phase == AlarmPhase.ARMING &&
+                        current.preArmCancellationId != null &&
+                        current.preArmCancellationId != canceledId
+                }
+                instrumentation.runOnMainSync {
+                    app.startService(
+                        Intent(app, ProtectionForegroundService::class.java)
+                            .setAction("com.riccardopinato.phoneguard.action.CANCEL_PRE_ARM")
+                            .putExtra("pre_arm_cancellation_id", canceledId)
+                    )
+                }
+                // Observe actual service state, never inject an armed state.
+                rule.waitUntil(25_000L) {
                     AlarmStateStore.state.value.phase == AlarmPhase.ARMED &&
                         AlarmStateStore.state.value.mode == charging
+                }
+                assertNull(AlarmStateStore.state.value.preArmCancellationId)
+                rule.waitUntil(5_000L) {
+                    container.sessionStateRepository.read()?.phase == AlarmPhase.ARMED
                 }
                 val disarm = text(R.string.action_disarm, charging.label.uppercase())
                 tap(disarm, scroll = true)
