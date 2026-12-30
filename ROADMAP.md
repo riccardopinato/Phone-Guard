@@ -1,6 +1,6 @@
 # ROADMAP.md — Phone Guard pre-1.0
 
-Version truth: 0.9.7 / versionCode 9
+Version truth: 0.9.7 / versionCode 10
 
 ## Foundation inherited from 0.9.2
 
