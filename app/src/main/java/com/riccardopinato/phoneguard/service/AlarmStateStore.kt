@@ -28,7 +28,8 @@ data class AlarmRuntimeState(
     val ownerCheckDeadline: Long? = null,
     val journeyEndsAt: Long? = null,
     val triggeredAt: Long? = null,
-    val preArmCancellationId: String? = null
+    val preArmCancellationId: String? = null,
+    val persistenceRecoveryRequired: Boolean = false
 )
 
 /** No-auth cancellation is confined to the same fresh, still-preparing activation.
@@ -64,6 +65,7 @@ object AlarmStateStore {
     fun update(value: AlarmRuntimeState) {
         _state.update { current ->
             value.copy(
+                persistenceRecoveryRequired = value.persistenceRecoveryRequired || current.persistenceRecoveryRequired,
                 preArmCancellationId = current.preArmCancellationId?.takeIf {
                     PreArmCancellationPolicy.isPreparing(current.phase) &&
                         PreArmCancellationPolicy.isPreparing(value.phase)

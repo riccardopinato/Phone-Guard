@@ -18,19 +18,25 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class PocketProtectionController(
+class PocketProtectionController internal constructor(
     context: Context,
     private val scope: CoroutineScope,
-    private val onDecision: (DetectionDecision) -> Unit
+    private val onDecision: (DetectionDecision) -> Unit,
+    private val onMonitoringFailure: () -> Unit,
+    sensorFactory: ((SensorSnapshot) -> Unit) -> SensorController
 ) {
+    constructor(
+        context: Context,
+        scope: CoroutineScope,
+        onDecision: (DetectionDecision) -> Unit,
+        onMonitoringFailure: () -> Unit
+    ) : this(context, scope, onDecision, onMonitoringFailure, { callback ->
+        SensorController(context, callback)
+    })
     private val appContext =
         context.applicationContext
 
-    private val sensors =
-        SensorController(
-            context = context,
-            onSnapshot = ::handleSnapshot
-        )
+    private val sensors = sensorFactory(::handleSnapshot)
 
     private var calibrationCollector:
         CalibrationCollector? = null
@@ -149,6 +155,11 @@ class PocketProtectionController(
     fun currentState(): GuardState? =
         engine?.currentState()
 
+    /** Probe the new rate before changing the engine's protected owner-check state. */
+    fun prepareOwnerResume(): Boolean =
+        engine?.currentState() == GuardState.OWNER_CHECK &&
+            sensors.setSamplingMode(SamplingMode.NORMAL)
+
     fun ownerVerified(): DetectionDecision? {
         val active = engine ?: return null
 
@@ -159,14 +170,8 @@ class PocketProtectionController(
             return null
         }
 
-        val decision =
-            active.ownerVerified()
-
-        sensors.setSamplingMode(
-            SamplingMode.NORMAL
-        )
-
-        return decision
+        if (!sensors.hasActiveRegistration) return null
+        return active.ownerVerified()
     }
 
     fun ownerCheckExpired(): DetectionDecision? {
@@ -208,7 +213,7 @@ class PocketProtectionController(
         val decision =
             activeEngine.process(snapshot)
 
-        when (decision.state) {
+        val samplingAccepted = when (decision.state) {
             GuardState.POCKET_CONFIRMED ->
                 sensors.setSamplingMode(
                     SamplingMode.LOW_POWER
@@ -226,9 +231,17 @@ class PocketProtectionController(
                     SamplingMode.NORMAL
                 )
 
-            else -> Unit
+            else -> true
         }
 
+        if (!samplingAccepted && decision.state != GuardState.OWNER_CHECK &&
+            decision.state != GuardState.ALARM) {
+            // Sensor failure cannot report ordinary protection. Existing owner
+            // checks/alarms are delivered with their engine kept for expiry.
+            engine = null
+            onMonitoringFailure()
+            return
+        }
         onDecision(decision)
     }
 

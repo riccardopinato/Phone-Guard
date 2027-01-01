@@ -48,6 +48,7 @@ private val WarningBright =
 fun TriggeredAlarmScreen(
     warningEnabled: Boolean,
     outputHealth: AlarmOutputHealth,
+    persistenceRecoveryRequired: Boolean = false,
     onUnlock: () -> Unit
 ) {
     val transition =
@@ -223,6 +224,15 @@ fun TriggeredAlarmScreen(
                     ),
                 textAlign =
                     TextAlign.Center
+            )
+        }
+
+        if (persistenceRecoveryRequired) {
+            Text(
+                text = stringResource(R.string.svc_persist_retry),
+                color = foreground,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
             )
         }
 

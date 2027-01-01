@@ -104,6 +104,8 @@ class ProtectionForegroundService : Service() {
             .container
     }
 
+    private var activeSessionEpoch: String? = null
+    private var failedFreshAdmissionWithoutSession = false
     private var hasReceivedLifecycleCommand = false
     private val failureCleanupOwnership = FailureCleanupOwnership()
     private var armingJob: Job? = null
@@ -305,7 +307,8 @@ class ProtectionForegroundService : Service() {
             PocketProtectionController(
                 context = applicationContext,
                 scope = serviceScope,
-                onDecision = ::handlePocketDecision
+                onDecision = ::handlePocketDecision,
+                onMonitoringFailure = ::handleActiveSamplingFailure
             )
 
         chargingMonitor =
@@ -543,6 +546,32 @@ class ProtectionForegroundService : Service() {
         activeActivationSource =
             source
 
+        val sessionSaved = container.sessionStateRepository.saveState(
+            mode = mode,
+            phase = AlarmPhase.ARMING
+        )
+        val committed = container.sessionStateRepository.read()
+        activeSessionEpoch = if (sessionSaved) committed?.sessionEpoch else null
+        failedFreshAdmissionWithoutSession = false
+        if (!sessionSaved || activeSessionEpoch == null) {
+            // No fresh activation may overwrite a retained live session.
+            if (committed != null) {
+                restorePersistedSession()
+                return
+            }
+            // No new protection was admitted. A confirmed old terminal marker
+            // remains authoritative even if clearing its old prefs failed.
+            failedFreshAdmissionWithoutSession = true
+            AlarmStateStore.update(AlarmRuntimeState(phase = AlarmPhase.ERROR, mode = mode))
+            startAsForeground(
+                AlarmPhase.ERROR,
+                getString(R.string.svc_error_title),
+                getString(R.string.svc_persist_retry)
+            )
+            showPersistenceFailure(monitoringUnavailable = true)
+            return
+        }
+
         AlarmStateStore.beginFreshPreArm(
             AlarmRuntimeState(
                 phase = AlarmPhase.ARMING,
@@ -550,11 +579,6 @@ class ProtectionForegroundService : Service() {
                 message =
                     getString(R.string.svc_preparing, mode.label)
             )
-        )
-
-        container.sessionStateRepository.saveState(
-            mode = mode,
-            phase = AlarmPhase.ARMING
         )
 
         refreshQuickSurfaces()
@@ -677,11 +701,15 @@ class ProtectionForegroundService : Service() {
 
         activeGuardMode = guardMode
 
-        container.sessionStateRepository.saveState(
+        val calibrationSaved = container.sessionStateRepository.saveState(
             mode = mode,
             phase = AlarmPhase.CALIBRATING,
             pocketGuardMode = guardMode
         )
+        if (isPocketSession() && !calibrationSaved) {
+            failAndStop(getString(R.string.svc_persist_retry))
+            return
+        }
 
         updateNotification(
             AlarmPhase.CALIBRATING,
@@ -729,12 +757,8 @@ class ProtectionForegroundService : Service() {
         pocketController.calibrate(
             mode = requiredGuardMode,
             onComplete = { profile ->
-                container
-                    .sessionStateRepository
-                    .savePocketCalibration(
-                        profile
-                    )
-
+                // The profile and ARMED phase are committed in one transaction
+                // by startPocketMonitoring, before reporting ordinary protection.
                 startPocketMonitoring(
                     settings = settings,
                     mode = mode,
@@ -1241,6 +1265,21 @@ class ProtectionForegroundService : Service() {
         activeJourneyEndAtElapsedRealtime =
             endAtElapsedRealtime
 
+        // Full committed session/profile, not a phase whose calibration write
+        // may later fail. Do not publish ARMED or record it on failed commit.
+        if (!container.sessionStateRepository.saveState(
+                mode = mode,
+                phase = AlarmPhase.ARMED,
+                pocketGuardMode = guardMode,
+                journeyEndsAt = endAt,
+                journeyEndsAtElapsedRealtime = endAtElapsedRealtime,
+                pocketCalibration = profile
+            )) {
+            pocketController.stop()
+            failAndStop(getString(R.string.svc_persist_retry))
+            return
+        }
+
         AlarmStateStore.update(
             AlarmRuntimeState(
                 phase = AlarmPhase.ARMED,
@@ -1260,19 +1299,6 @@ class ProtectionForegroundService : Service() {
 
         refreshQuickSurfaces()
 
-        container.sessionStateRepository.saveState(
-            mode = mode,
-            phase = AlarmPhase.ARMED,
-            pocketGuardMode = guardMode,
-            journeyEndsAt = endAt,
-            journeyEndsAtElapsedRealtime =
-                endAtElapsedRealtime
-        )
-
-        container.sessionStateRepository
-            .savePocketCalibration(
-                profile
-            )
 
         if (recordArmedEvent) {
             container.eventRepository.add(
@@ -1422,7 +1448,7 @@ class ProtectionForegroundService : Service() {
 
         refreshQuickSurfaces()
 
-        container.sessionStateRepository.saveState(
+        val ownerCheckSaved = container.sessionStateRepository.saveState(
             mode = activeMode,
             phase = AlarmPhase.OWNER_CHECK,
             pocketGuardMode = activeGuardMode,
@@ -1440,6 +1466,7 @@ class ProtectionForegroundService : Service() {
 
         startConfiguredPreAlarm()
         scheduleOwnerCheckExpiry()
+        if (!ownerCheckSaved) showPersistenceFailure(monitoringUnavailable = false)
     }
 
     private fun beginOwnerCheck(
@@ -1657,27 +1684,68 @@ class ProtectionForegroundService : Service() {
             return
         }
 
-        ownerCheckJob?.cancel()
-        ownerCheckJob = null
+        val pending = pendingAlarmTrigger
+        val pocketResume = pending == null && isPocketSession()
+        if (pocketResume &&
+            (AlarmStateStore.state.value.persistenceRecoveryRequired ||
+                !pocketController.prepareOwnerResume())) {
+            // Keep the existing OWNER_CHECK timer and engine until the exact
+            // epoch has durably terminated. Failure is not owner resolution.
+            val failedMode = activeMode
+            disarm(
+                monitoringUnavailable = true,
+                onDurable = {
+                    container.eventRepository.add(
+                        AlarmEventType.OWNER_VERIFIED,
+                        "Mode=${failedMode.name}; source=$source; monitoring unavailable"
+                    )
+                }
+            )
+            return
+        }
 
-        outputController
-            .stopPreAlarm()
-
-        val pending =
-            pendingAlarmTrigger
-
-        pendingAlarmTrigger = null
-
+        // Sampling is admitted, but do not acknowledge authentication, cancel
+        // expiry/prealarm, or mutate the engine until ARMED is durably saved.
+        if (pocketResume && !PocketFailureAdmission.allowOwnerResume(
+                commitArmed = {
+                    container.sessionStateRepository.saveState(
+                        mode = activeMode,
+                        phase = AlarmPhase.ARMED,
+                        pocketGuardMode = activeGuardMode,
+                        journeyEndsAt = activeJourneyEndAt,
+                        journeyEndsAtElapsedRealtime = activeJourneyEndAtElapsedRealtime
+                    )
+                },
+                onWarning = { showPersistenceFailure(monitoringUnavailable = false) }
+            )) return
+        // Main-looper serialization: prepareOwnerResume retained OWNER_CHECK
+        // and no suspension/callback interleaves before this transition.
         val detectorState =
             if (pending != null) {
                 "OWNER_VERIFIED"
             } else {
-                pocketController
-                    .ownerVerified()
-                    ?.state
-                    ?.name
-                    ?: return
+                pocketController.ownerVerified()?.state?.name ?: run {
+                    // Unexpected engine state: do not announce success. Restore
+                    // the committed owner-check phase before leaving expiry live.
+                    if (pocketResume) {
+                        container.sessionStateRepository.saveState(
+                            mode = activeMode,
+                            phase = AlarmPhase.OWNER_CHECK,
+                            pocketGuardMode = activeGuardMode,
+                            journeyEndsAt = activeJourneyEndAt,
+                            journeyEndsAtElapsedRealtime = activeJourneyEndAtElapsedRealtime
+                        )
+                        showPersistenceFailure(monitoringUnavailable = false)
+                    }
+                    return
+                }
             }
+
+        ownerCheckJob?.cancel()
+        ownerCheckJob = null
+
+        outputController.stopPreAlarm()
+        pendingAlarmTrigger = null
 
         container.eventRepository.add(
             AlarmEventType.OWNER_VERIFIED,
@@ -1766,14 +1834,15 @@ class ProtectionForegroundService : Service() {
 
         refreshQuickSurfaces()
 
-        container.sessionStateRepository.saveState(
-            mode = activeMode,
-            phase = AlarmPhase.ARMED,
-            pocketGuardMode = activeGuardMode,
-            journeyEndsAt = activeJourneyEndAt,
-            journeyEndsAtElapsedRealtime =
-                activeJourneyEndAtElapsedRealtime
-        )
+        if (!pocketResume) {
+            container.sessionStateRepository.saveState(
+                mode = activeMode,
+                phase = AlarmPhase.ARMED,
+                pocketGuardMode = activeGuardMode,
+                journeyEndsAt = activeJourneyEndAt,
+                journeyEndsAtElapsedRealtime = activeJourneyEndAtElapsedRealtime
+            )
+        }
 
         updateNotification(
             AlarmPhase.ARMED,
@@ -1948,7 +2017,7 @@ class ProtectionForegroundService : Service() {
 
         refreshQuickSurfaces()
 
-        container.sessionStateRepository.saveState(
+        val alarmSaved = container.sessionStateRepository.saveState(
             mode = activeMode,
             phase = AlarmPhase.TRIGGERED,
             pocketGuardMode = activeGuardMode,
@@ -1980,6 +2049,7 @@ class ProtectionForegroundService : Service() {
             profile.alarmDuration.durationMs,
             triggeredAt
         )
+        if (isPocketSession() && !alarmSaved) showPersistenceFailure(monitoringUnavailable = false)
 
         container
             .eventRepository
@@ -2114,12 +2184,8 @@ class ProtectionForegroundService : Service() {
         activeJourneyEndAtElapsedRealtime =
             endAtElapsedRealtime
 
-        container.sessionStateRepository
-            .saveJourneyEnd(
-                endAt = endAt,
-                endAtElapsedRealtime =
-                    endAtElapsedRealtime
-            )
+        // Both admitted ARMED paths already committed this exact deadline.
+        // Scheduling does not mutate the durable session again.
 
         val remaining =
             ProtectionPolicy
@@ -2160,23 +2226,78 @@ class ProtectionForegroundService : Service() {
             return
         }
 
-        container.eventRepository.add(
-            AlarmEventType.JOURNEY_ENDED,
-            "Journey session completed."
-        )
-
         disarm(
-            addDisarmEvent = false
+            addDisarmEvent = false,
+            onDurable = {
+                container.eventRepository.add(
+                    AlarmEventType.JOURNEY_ENDED,
+                    "Journey session completed."
+                )
+            }
+        )
+    }
+
+    private fun isPocketSession(): Boolean = activeMode in setOf(
+        ProtectionMode.POCKET, ProtectionMode.BAG, ProtectionMode.JOURNEY
+    )
+
+    private fun showPersistenceFailure(monitoringUnavailable: Boolean) {
+        val current = AlarmStateStore.state.value
+        val message = getString(R.string.svc_persist_retry)
+        val warning = PocketFailureAdmission.warningState(current, monitoringUnavailable, message)
+        AlarmStateStore.update(warning)
+        refreshQuickSurfaces()
+        updateNotification(warning.phase, getString(R.string.svc_error_title), message)
+        container.eventRepository.add(AlarmEventType.ERROR, "Mode=${activeMode.name}; durable protection state not confirmed")
+    }
+
+    private fun handleActiveSamplingFailure() {
+        PocketFailureAdmission.samplingFailure(
+            isPocketSession = isPocketSession(),
+            phase = AlarmStateStore.state.value.phase,
+            epoch = activeSessionEpoch,
+            terminate = container.sessionStateRepository::terminateCurrent,
+            onWarning = { showPersistenceFailure(monitoringUnavailable = true) },
+            onDurableError = {
+                // Terminal is already durable before ordinary error cleanup.
+                failAndStop(getString(
+                    R.string.svc_sensors_insufficient,
+                    activeGuardMode?.name ?: activeMode.name
+                ))
+            }
         )
     }
 
     private fun disarm(
-        addDisarmEvent: Boolean = true
-    ) {
+        addDisarmEvent: Boolean = true,
+        monitoringUnavailable: Boolean = false,
+        onDurable: () -> Unit = {}
+    ): Boolean {
+        val state = AlarmStateStore.state.value
+        val previous = state.phase
+        val scopedEpoch = if (isPocketSession()) activeSessionEpoch else null
+        val neverAdmitted = failedFreshAdmissionWithoutSession &&
+            activeSessionEpoch == null && container.sessionStateRepository.read() == null
+        if (isPocketSession() && !neverAdmitted) {
+            val ordinaryOnly = !addDisarmEvent || state.preArmCancellationId != null
+            val allowed = if (ordinaryOnly) setOf(
+                AlarmPhase.ARMING, AlarmPhase.CALIBRATING, AlarmPhase.ARMED
+            ) else setOf(
+                AlarmPhase.ARMING, AlarmPhase.CALIBRATING, AlarmPhase.ARMED,
+                AlarmPhase.OWNER_CHECK, AlarmPhase.TRIGGERED
+            )
+            if (!PocketFailureAdmission.allowTerminal(
+                    epoch = scopedEpoch,
+                    allowedPhases = allowed,
+                    terminate = container.sessionStateRepository::terminateCurrent,
+                    onWarning = { showPersistenceFailure(monitoringUnavailable) }
+                )) {
+                // In particular, owner-check and genuine alarm remain running.
+                return false
+            }
+        }
+        if (!neverAdmitted) onDurable()
         failureCleanupOwnership.invalidate()
-        val previous =
-            AlarmStateStore.state
-                .value.phase
 
         adaptiveAutoJob?.cancel()
         adaptiveAutoJob = null
@@ -2215,7 +2336,7 @@ class ProtectionForegroundService : Service() {
                 )
             }
 
-            addDisarmEvent &&
+            addDisarmEvent && !neverAdmitted &&
                 previous != AlarmPhase.DISARMED -> {
                 container.eventRepository.add(
                     AlarmEventType.DISARMED,
@@ -2224,7 +2345,13 @@ class ProtectionForegroundService : Service() {
             }
         }
 
-        container.sessionStateRepository.clear()
+        if (scopedEpoch != null) {
+            container.sessionStateRepository.clearTerminated(scopedEpoch)
+        } else {
+            container.sessionStateRepository.clear()
+        }
+        activeSessionEpoch = null
+        failedFreshAdmissionWithoutSession = false
         pendingAutoArmEvidence = null
         activeSettings = null
         activeMode = ProtectionMode.TABLE
@@ -2246,6 +2373,7 @@ class ProtectionForegroundService : Service() {
 
             stopSelf()
         }
+        return true
     }
 
     private fun enterAutoArmStandby() {
@@ -2407,6 +2535,8 @@ class ProtectionForegroundService : Service() {
                     return
                 }
 
+        activeSessionEpoch = persisted.sessionEpoch
+        failedFreshAdmissionWithoutSession = false
         activeMode = persisted.mode
         activeGuardMode =
             persisted.pocketGuardMode
@@ -2459,14 +2589,18 @@ class ProtectionForegroundService : Service() {
                     )
             ) {
                 RecoveryAction.STOP -> {
-                    if (
-                        persisted.mode ==
-                        ProtectionMode.JOURNEY
-                    ) {
-                        container.eventRepository.add(
-                            AlarmEventType.JOURNEY_ENDED,
-                            "Journey expired before recovery."
+                    if (persisted.mode == ProtectionMode.JOURNEY) {
+                        disarm(
+                            addDisarmEvent = false,
+                            monitoringUnavailable = true,
+                            onDurable = {
+                                container.eventRepository.add(
+                                    AlarmEventType.JOURNEY_ENDED,
+                                    "Journey expired before recovery."
+                                )
+                            }
                         )
+                        return@launch
                     }
 
                     outputController.stop()
@@ -2493,7 +2627,7 @@ class ProtectionForegroundService : Service() {
                                     System.currentTimeMillis()
                             )
 
-                    container.sessionStateRepository.saveState(
+                    val recoveredAlarmSaved = container.sessionStateRepository.saveState(
                         mode = persisted.mode,
                         phase = AlarmPhase.TRIGGERED,
                         pocketGuardMode =
@@ -2574,6 +2708,10 @@ class ProtectionForegroundService : Service() {
                                 )
                             }
                         }
+
+                    if (isPocketSession() && !recoveredAlarmSaved) {
+                        showPersistenceFailure(monitoringUnavailable = false)
+                    }
 
                     if (
                         persisted.phase ==
@@ -2674,6 +2812,21 @@ class ProtectionForegroundService : Service() {
     private fun failAndStop(
         message: String
     ) {
+        if (isPocketSession()) {
+            val current = AlarmStateStore.state.value
+            val epoch = activeSessionEpoch
+            // A preparation/ordinary monitoring failure may end only the
+            // matching ordinary epoch. Genuine OWNER_CHECK/ALARM stays live.
+            if (current.phase == AlarmPhase.OWNER_CHECK ||
+                current.phase == AlarmPhase.TRIGGERED ||
+                epoch == null ||
+                !container.sessionStateRepository.terminateCurrent(
+                    epoch, setOf(AlarmPhase.ARMING, AlarmPhase.CALIBRATING, AlarmPhase.ARMED)
+                )) {
+                showPersistenceFailure(monitoringUnavailable = true)
+                return
+            }
+        }
         container.eventRepository.add(
             AlarmEventType.ERROR,
             "Mode=${activeMode.name}; $message"

@@ -450,4 +450,5 @@
     <string name="check_channel_blocked">Canal desativado nas definições do Android</string>
     <string name="check_channel_not_initialized">Canal não inicializado; verifique após uma ativação normal</string>
     <string name="check_channel_unknown">Não foi possível verificar as definições de notificações</string>
+    <string name="svc_persist_retry">Não foi possível guardar de forma segura o estado de proteção. A monitorização pode estar indisponível; autentique-se novamente para terminar a sessão.</string>
 </resources>

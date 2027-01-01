@@ -554,6 +554,13 @@ fun AlarmScreen(
         }
 
         if (runtime.phase != AlarmPhase.DISARMED) {
+        if (runtime.persistenceRecoveryRequired) {
+            Text(
+                text = stringResource(R.string.svc_persist_retry),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
         UtilityPrimaryAction(
             label =
                 actionLabel(

@@ -2,6 +2,7 @@ package com.riccardopinato.phoneguard.data
 
 import android.content.Context
 import android.os.SystemClock
+import java.util.UUID
 import com.riccardopinato.phoneguard.model.ProtectionMode
 import com.riccardopinato.phoneguard.pocket.model.CalibrationProfile
 import com.riccardopinato.phoneguard.pocket.model.GuardMode
@@ -19,7 +20,8 @@ data class PersistedProtectionSession(
     val pocketCalibration: CalibrationProfile?,
     val journeyEndsAtElapsedRealtime: Long? = null,
     val accessoryFingerprints: Set<String> = emptySet(),
-    val triggeredAtWallClock: Long? = null
+    val triggeredAtWallClock: Long? = null,
+    val sessionEpoch: String? = null
 )
 
 internal enum class RecoveryAction {
@@ -133,14 +135,38 @@ internal object SessionRecoveryPolicy {
     }
 }
 
-class SessionStateRepository(
-    context: Context
+class SessionStateRepository internal constructor(
+    context: Context,
+    private val terminalStore: SessionTerminalEpochBackend,
+    suppliedPreferences: CommittedSessionPreferences? = null
 ) {
-    private val prefs =
-        context.getSharedPreferences(
-            PREFS_NAME,
-            Context.MODE_PRIVATE
-        )
+    constructor(context: Context) : this(context, SessionTerminalEpochStore(context.applicationContext))
+
+    private val prefs = suppliedPreferences ?: CommittedSessionPreferences.of(
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    )
+
+    /** Legacy upgraded sessions have one stable epoch until their next fresh arm. */
+    private fun currentEpoch(): String? {
+        if (!prefs.contains(KEY_PHASE)) return null
+        return prefs.getString(KEY_SESSION_EPOCH, null)
+            ?: "legacy:" + prefs.getLong(KEY_BOOT_MARKER, 0L)
+    }
+
+    /** Terminal epoch is committed independently before clearing prior protection. */
+    fun terminateCurrent(expectedEpoch: String, allowedPhases: Set<AlarmPhase>): Boolean = prefs.withLock {
+        if (currentEpoch() != expectedEpoch) return@withLock false
+        if (terminalStore.isTerminal(expectedEpoch)) return@withLock true
+        val phase = read()?.phase ?: return@withLock false
+        if (phase !in allowedPhases) return@withLock false
+        return@withLock terminalStore.commit(expectedEpoch)
+    }
+
+    /** Cleanup is best effort only AFTER a durable exact-epoch terminal record. */
+    fun clearTerminated(expectedEpoch: String): Unit = prefs.withLock {
+        if (currentEpoch() == expectedEpoch && terminalStore.isTerminal(expectedEpoch)) clear()
+        Unit
+    }
 
     fun saveState(
         mode: ProtectionMode,
@@ -148,21 +174,31 @@ class SessionStateRepository(
         pocketGuardMode: GuardMode? = null,
         journeyEndsAt: Long? = null,
         journeyEndsAtElapsedRealtime: Long? = null,
-        triggeredAtWallClock: Long? = null
-    ) {
+        triggeredAtWallClock: Long? = null,
+        pocketCalibration: CalibrationProfile? = null
+    ): Boolean = prefs.withLock {
         if (
             phase == AlarmPhase.DISARMED ||
             phase == AlarmPhase.ERROR
         ) {
-            clear()
-            return
+            return@withLock clear()
         }
+
+        val previousEpoch = currentEpoch()
+        if (phase == AlarmPhase.ARMING && previousEpoch != null &&
+            !terminalStore.isTerminal(previousEpoch) && read() != null) return@withLock false
+        if (phase != AlarmPhase.ARMING && previousEpoch != null &&
+            terminalStore.isTerminal(previousEpoch)) return@withLock false
+        val epoch = if (phase == AlarmPhase.ARMING || previousEpoch == null) {
+            UUID.randomUUID().toString()
+        } else previousEpoch
 
         val now =
             System.currentTimeMillis()
 
         val editor =
             prefs.edit()
+                .putString(KEY_SESSION_EPOCH, epoch)
                 .putString(KEY_PHASE, phase.name)
                 .putString(KEY_MODE, mode.name)
                 .putLong(KEY_UPDATED_AT, now)
@@ -236,7 +272,8 @@ class SessionStateRepository(
             )
         }
 
-        editor.commit()
+        if (pocketCalibration != null) writePocketCalibration(editor, pocketCalibration)
+        return@withLock editor.commit()
     }
 
     fun saveTableCalibration(
@@ -253,10 +290,11 @@ class SessionStateRepository(
             .commit()
     }
 
-    fun savePocketCalibration(
+    private fun writePocketCalibration(
+        editor: CommittedSessionPreferences.Editor,
         calibration: CalibrationProfile
     ) {
-        prefs.edit()
+        editor
             .putString(KEY_POCKET_PROFILE_MODE, calibration.mode.name)
             .putLong(KEY_POCKET_PROFILE_CREATED_AT, calibration.createdAt)
             .putFloat(KEY_POCKET_ENTER_LUX, calibration.enterLux)
@@ -267,7 +305,12 @@ class SessionStateRepository(
             .putBoolean(KEY_POCKET_HAS_LIGHT, calibration.hasLightData)
             .putBoolean(KEY_POCKET_HAS_GYRO, calibration.hasGyroscopeData)
             .putBoolean(KEY_HAS_POCKET_CALIBRATION, true)
-            .putLong(KEY_BOOT_MARKER, currentBootMarker())
+    }
+
+    fun savePocketCalibration(calibration: CalibrationProfile): Boolean {
+        val editor = prefs.edit()
+        writePocketCalibration(editor, calibration)
+        return editor.putLong(KEY_BOOT_MARKER, currentBootMarker())
             .putLong(KEY_UPDATED_AT, System.currentTimeMillis())
             .commit()
     }
@@ -315,10 +358,12 @@ class SessionStateRepository(
         editor.commit()
     }
 
-    fun read(): PersistedProtectionSession? {
+    fun read(): PersistedProtectionSession? = prefs.withLock {
         val phaseName =
             prefs.getString(KEY_PHASE, null)
-                ?: return null
+                ?: return@withLock null
+        val epoch = currentEpoch() ?: return@withLock null
+        if (terminalStore.isTerminal(epoch)) return@withLock null
 
         val phase =
             runCatching {
@@ -326,7 +371,7 @@ class SessionStateRepository(
             }.getOrNull()
                 ?: run {
                     clear()
-                    return null
+                    return@withLock null
                 }
 
         if (
@@ -334,7 +379,7 @@ class SessionStateRepository(
             phase == AlarmPhase.ERROR
         ) {
             clear()
-            return null
+            return@withLock null
         }
 
         val savedBootMarker =
@@ -347,7 +392,7 @@ class SessionStateRepository(
             )
         ) {
             clear()
-            return null
+            return@withLock null
         }
 
         val mode =
@@ -453,12 +498,13 @@ class SessionStateRepository(
                 null
             }
 
-        return PersistedProtectionSession(
+        return@withLock PersistedProtectionSession(
             phase = phase,
             mode = mode,
             pocketGuardMode = pocketGuardMode,
             updatedAtWallClock =
                 prefs.getLong(KEY_UPDATED_AT, 0L),
+            sessionEpoch = epoch,
             journeyEndsAt =
                 if (prefs.contains(KEY_JOURNEY_ENDS_AT)) {
                     prefs.getLong(KEY_JOURNEY_ENDS_AT, 0L)
@@ -499,18 +545,14 @@ class SessionStateRepository(
         )
     }
 
-    fun clear() {
-        prefs.edit()
-            .clear()
-            .commit()
-    }
+    fun clear(): Boolean = prefs.edit().clear().commit()
 
     private fun currentBootMarker(): Long =
         System.currentTimeMillis() -
             SystemClock.elapsedRealtime()
 
     private fun removeTableCalibration(
-        editor: android.content.SharedPreferences.Editor
+        editor: CommittedSessionPreferences.Editor
     ) {
         editor
             .remove(KEY_BASELINE_X)
@@ -521,7 +563,7 @@ class SessionStateRepository(
     }
 
     private fun removePocketCalibration(
-        editor: android.content.SharedPreferences.Editor
+        editor: CommittedSessionPreferences.Editor
     ) {
         editor
             .remove(KEY_POCKET_PROFILE_MODE)
@@ -538,6 +580,7 @@ class SessionStateRepository(
 
     private companion object {
         const val PREFS_NAME = "protection_runtime_session"
+        const val KEY_SESSION_EPOCH = "session_epoch"
         const val KEY_PHASE = "phase"
         const val KEY_MODE = "mode"
         const val KEY_POCKET_GUARD_MODE = "pocket_guard_mode"

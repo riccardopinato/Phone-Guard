@@ -456,4 +456,5 @@
     <string name="check_channel_blocked">Canale disattivato nelle impostazioni Android</string>
     <string name="check_channel_not_initialized">Canale non inizializzato; verifica dopo una normale attivazione</string>
     <string name="check_channel_unknown">Impossibile verificare le impostazioni delle notifiche</string>
+    <string name="svc_persist_retry">Non è stato possibile salvare in sicurezza lo stato della protezione. Il monitoraggio potrebbe non essere disponibile: riprova l’autenticazione per terminare la sessione.</string>
 </resources>
