@@ -18,20 +18,25 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-class PocketProtectionController(
+class PocketProtectionController internal constructor(
     context: Context,
     private val scope: CoroutineScope,
     private val onDecision: (DetectionDecision) -> Unit,
-    private val onMonitoringFailure: () -> Unit
+    private val onMonitoringFailure: () -> Unit,
+    sensorFactory: ((SensorSnapshot) -> Unit) -> SensorController
 ) {
+    constructor(
+        context: Context,
+        scope: CoroutineScope,
+        onDecision: (DetectionDecision) -> Unit,
+        onMonitoringFailure: () -> Unit
+    ) : this(context, scope, onDecision, onMonitoringFailure, { callback ->
+        SensorController(context, callback)
+    })
     private val appContext =
         context.applicationContext
 
-    private val sensors =
-        SensorController(
-            context = context,
-            onSnapshot = ::handleSnapshot
-        )
+    private val sensors = sensorFactory(::handleSnapshot)
 
     private var calibrationCollector:
         CalibrationCollector? = null

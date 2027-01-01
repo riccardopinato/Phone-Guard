@@ -2,13 +2,9 @@ package com.riccardopinato.phoneguard.pocket.sensor
 
 import android.content.Context
 import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import com.riccardopinato.phoneguard.pocket.model.CalibrationProfile
 import com.riccardopinato.phoneguard.pocket.model.GuardMode
@@ -21,30 +17,21 @@ enum class SamplingMode {
     ALERT
 }
 
-class SensorController(
-    context: Context,
+class SensorController internal constructor(
+    private val platform: SensorRegistrationPlatform,
+    private val elapsedNow: () -> Long,
     private val onSnapshot: (SensorSnapshot) -> Unit
 ) {
+    constructor(context: Context, onSnapshot: (SensorSnapshot) -> Unit) : this(
+        AndroidSensorRegistrationPlatform(context),
+        SystemClock::elapsedRealtime,
+        onSnapshot
+    )
 
-    private val appContext = context.applicationContext
-    private val sensorManager =
-        appContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-
-    private val proximity =
-        sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY, true)
-            ?: sensorManager.getDefaultSensor(Sensor.TYPE_PROXIMITY)
-
-    private val light =
-        sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT, true)
-            ?: sensorManager.getDefaultSensor(Sensor.TYPE_LIGHT)
-
-    private val accelerometer =
-        sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true)
-            ?: sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-
-    private val gyroscope =
-        sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE, true)
-            ?: sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
+    private val proximity = platform.sensor(Sensor.TYPE_PROXIMITY)
+    private val light = platform.sensor(Sensor.TYPE_LIGHT)
+    private val accelerometer = platform.sensor(Sensor.TYPE_ACCELEROMETER)
+    private val gyroscope = platform.sensor(Sensor.TYPE_GYROSCOPE)
 
     private val motionDetector = MotionDetector()
     private val rotationDetector = RotationDetector()
@@ -52,9 +39,8 @@ class SensorController(
     private var currentLux: Float? =
         if (light == null) null else Float.POSITIVE_INFINITY
     private var proximityNear: Boolean? = null
-    private val callbackHandler = Handler(Looper.getMainLooper())
-    private val registration = RegistrationEpochGate<SensorEventListener, Sensor>()
-    private var cleanupPending: SensorEventListener? = null
+    private val registration = RegistrationEpochGate<SensorFrameListener, SensorBinding>()
+    private var cleanupPending: SensorFrameListener? = null
     private var admittedMode: GuardMode? = null
     private var admittedProfile: CalibrationProfile? = null
 
@@ -66,7 +52,7 @@ class SensorController(
     private var lightObserved = false
     private var gyroscopeObserved = false
 
-    val capabilities = detectCapabilities(appContext)
+    val capabilities = platform.capabilities
 
     @Synchronized
     fun start(
@@ -106,7 +92,7 @@ class SensorController(
     private fun retryCleanup(): Boolean {
         val listener = cleanupPending ?: return true
         return try {
-            sensorManager.unregisterListener(listener)
+            platform.unregister(listener)
             cleanupPending = null
             true
         } catch (_: RuntimeException) {
@@ -145,18 +131,16 @@ class SensorController(
     private fun enrollCurrent(preserveObservations: Boolean): Boolean {
         check(!registration.isActive && cleanupPending == null)
         // Every attempt has distinct identity, even after a failed registration.
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent?) {
-                handleEvent(this, event)
+        val listener = object : SensorFrameListener {
+            override fun onFrame(sensor: SensorBinding, values: FloatArray) {
+                handleFrame(this, sensor, values)
             }
-
-            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
         }
-        val acceptedSensors = mutableListOf<Sensor>()
-        fun register(sensor: Sensor?, period: Int): Boolean {
+        val acceptedSensors = mutableListOf<SensorBinding>()
+        fun register(sensor: SensorBinding?, period: Int): Boolean {
             if (sensor == null) return false
             val accepted = initialRegistrationAccepted {
-                sensorManager.registerListener(listener, sensor, period, callbackHandler)
+                platform.register(listener, sensor, period)
             }
             if (accepted) acceptedSensors.add(sensor)
             return accepted
@@ -209,36 +193,36 @@ class SensorController(
     }
 
     @Synchronized
-    private fun handleEvent(listener: SensorEventListener, event: SensorEvent?) {
-        if (event == null || !registration.admits(listener, event.sensor)) return
-        val now = SystemClock.elapsedRealtime()
+    private fun handleFrame(listener: SensorFrameListener, sensor: SensorBinding, values: FloatArray) {
+        if (!registration.admits(listener, sensor)) return
+        val now = elapsedNow()
 
-        when (event.sensor.type) {
+        when (sensor.type) {
             Sensor.TYPE_LIGHT -> {
-                val lux = event.values.firstOrNull() ?: return
+                val lux = values.firstOrNull() ?: return
                 lightObserved = true
                 currentLux = lux
             }
 
             Sensor.TYPE_PROXIMITY -> {
-                val distance = event.values.firstOrNull() ?: return
+                val distance = values.firstOrNull() ?: return
                 proximityObserved = true
-                proximityNear = distance < event.sensor.maximumRange
+                proximityNear = distance < sensor.maximumRange
             }
 
             Sensor.TYPE_ACCELEROMETER -> {
-                if (event.values.size < 3) return
+                if (values.size < 3) return
                 accelerometerObserved = true
                 motionDetector.update(
-                    event.values[0], event.values[1], event.values[2], now
+                    values[0], values[1], values[2], now
                 )
             }
 
             Sensor.TYPE_GYROSCOPE -> {
-                if (event.values.size < 3) return
+                if (values.size < 3) return
                 gyroscopeObserved = true
                 rotationDetector.update(
-                    event.values[0], event.values[1], event.values[2], now
+                    values[0], values[1], values[2], now
                 )
             }
 
@@ -246,7 +230,7 @@ class SensorController(
         }
         // No post-dispatch mutation: onSnapshot may synchronously invalidate
         // this epoch by requesting another sampling mode or stopping protection.
-        if (!registration.admits(listener, event.sensor)) return
+        if (!registration.admits(listener, sensor)) return
         onSnapshot(
             SensorSnapshot(
                 lux = currentLux,
