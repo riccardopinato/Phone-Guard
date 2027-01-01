@@ -23,6 +23,7 @@ import com.riccardopinato.phoneguard.ui.components.UtilityPrimaryAction
 @Composable
 fun OwnerCheckScreen(
     mode: ProtectionMode,
+    persistenceRecoveryRequired: Boolean = false,
     onVerifyOwner: () -> Unit
 ) {
     Column(
@@ -95,6 +96,15 @@ fun OwnerCheckScreen(
             textAlign =
                 TextAlign.Center
         )
+
+        if (persistenceRecoveryRequired) {
+            Text(
+                text = stringResource(R.string.svc_persist_retry),
+                color = Color.White,
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center
+            )
+        }
 
         UtilityPrimaryAction(
             label =

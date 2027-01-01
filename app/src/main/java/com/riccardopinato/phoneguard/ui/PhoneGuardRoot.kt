@@ -140,6 +140,7 @@ fun PhoneGuardRoot(
                         .warningScreenEnabled,
                 outputHealth =
                     outputHealth,
+                persistenceRecoveryRequired = runtime.persistenceRecoveryRequired,
                 onUnlock = {
                     requestUnlock(UnlockPurpose.DISARM)
                 }
@@ -149,6 +150,7 @@ fun PhoneGuardRoot(
         AlarmPhase.OWNER_CHECK -> {
             OwnerCheckScreen(
                 mode = runtime.mode,
+                persistenceRecoveryRequired = runtime.persistenceRecoveryRequired,
                 onVerifyOwner = {
                     requestUnlock(UnlockPurpose.OWNER_CHECK)
                 }

@@ -456,4 +456,5 @@
     <string name="check_channel_blocked">Channel disabled in Android settings</string>
     <string name="check_channel_not_initialized">Channel not initialized; check again after a normal activation</string>
     <string name="check_channel_unknown">Notification settings could not be verified</string>
+    <string name="svc_persist_retry">Protection state could not be saved safely. Monitoring may be unavailable. Retry authentication to end the session.</string>
 </resources>
