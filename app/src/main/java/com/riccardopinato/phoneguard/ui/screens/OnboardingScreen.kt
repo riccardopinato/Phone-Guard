@@ -4,14 +4,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +28,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,173 +100,178 @@ fun OnboardingScreen(
         )
 
     var page by
-        remember {
+        rememberSaveable {
             mutableIntStateOf(0)
         }
 
     val current =
         pages[page]
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                MaterialTheme
-                    .colorScheme
-                    .background
-            )
-            .padding(
-                horizontal = 22.dp,
-                vertical = 24.dp
-            ),
-        verticalArrangement =
-            Arrangement.SpaceBetween
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding()
+            .padding(horizontal = 22.dp, vertical = 24.dp)
     ) {
-        Row(
-            modifier =
-                Modifier.fillMaxWidth(),
-            horizontalArrangement =
-                Arrangement.spacedBy(
-                    6.dp
-                )
-        ) {
-            pages.indices
-                .forEach { index ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(5.dp)
-                            .clip(
-                                RoundedCornerShape(
-                                    10.dp
-                                )
-                            )
-                            .background(
-                                if (
-                                    index <= page
-                                ) {
-                                    OmniAccent
-                                } else {
-                                    MaterialTheme
-                                        .colorScheme
-                                        .surfaceVariant
-                                }
-                            )
-                    )
-                }
-        }
-
-        Surface(
-            modifier =
-                Modifier.fillMaxWidth(),
-            shape =
-                RoundedCornerShape(
-                    30.dp
-                ),
-            color = OmniHero,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {
+        // Capture the bounded safe viewport before the scroll modifier
+        // measures the content at unbounded height.
+        val viewportHeight = maxHeight
+        key(page) {
             Column(
-                modifier =
-                    Modifier.padding(
-                        horizontal = 24.dp,
-                        vertical = 32.dp
-                    ),
-                horizontalAlignment =
-                    Alignment
-                        .CenterHorizontally,
-                verticalArrangement =
-                    Arrangement.spacedBy(
-                        18.dp
-                    )
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = viewportHeight),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                OnboardingIllustration(page)
-
-                Text(
-                    text = current.title,
-                    style =
-                        MaterialTheme
-                            .typography
-                            .headlineSmall,
-                    fontWeight =
-                        FontWeight.Bold,
-                    textAlign =
-                        TextAlign.Center,
-                    color = OmniHeroText
-                )
-
-                Text(
-                    text = current.text,
-                    style =
-                        MaterialTheme
-                            .typography
-                            .bodyLarge,
-                    textAlign =
-                        TextAlign.Center,
-                    color = OmniHeroMuted
-                )
-            }
-        }
-
-        Column(
-            modifier =
-                Modifier.fillMaxWidth(),
-            horizontalAlignment =
-                Alignment.CenterHorizontally,
-            verticalArrangement =
-                Arrangement.spacedBy(
-                    12.dp
-                )
-        ) {
-            UtilityPrimaryAction(
-                label =
-                    stringResource(
-                        if (
-                            page <
-                            pages.lastIndex
-                        ) {
-                            R.string
-                                .common_continue
-                        } else {
-                            R.string
-                                .common_start
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(
+                            6.dp
+                        )
+                ) {
+                    pages.indices
+                        .forEach { index ->
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(5.dp)
+                                    .clip(
+                                        RoundedCornerShape(
+                                            10.dp
+                                        )
+                                    )
+                                    .background(
+                                        if (
+                                            index <= page
+                                        ) {
+                                            OmniAccent
+                                        } else {
+                                            MaterialTheme
+                                                .colorScheme
+                                                .surfaceVariant
+                                        }
+                                    )
+                            )
                         }
-                    ),
-                enabled = true,
-                onClick = {
+                }
+
+                Surface(
+                    modifier =
+                        Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                    shape =
+                        RoundedCornerShape(
+                            30.dp
+                        ),
+                    color = OmniHero,
+                    tonalElevation = 0.dp,
+                    shadowElevation = 0.dp
+                ) {
+                    Column(
+                        modifier =
+                            Modifier.padding(
+                                horizontal = 24.dp,
+                                vertical = 32.dp
+                            ),
+                        horizontalAlignment =
+                            Alignment
+                                .CenterHorizontally,
+                        verticalArrangement =
+                            Arrangement.spacedBy(
+                                18.dp
+                            )
+                    ) {
+                        OnboardingIllustration(page)
+
+                        Text(
+                            text = current.title,
+                            style =
+                                MaterialTheme
+                                    .typography
+                                    .headlineSmall,
+                            fontWeight =
+                                FontWeight.Bold,
+                            textAlign =
+                                TextAlign.Center,
+                            color = OmniHeroText
+                        )
+
+                        Text(
+                            text = current.text,
+                            style =
+                                MaterialTheme
+                                    .typography
+                                    .bodyLarge,
+                            textAlign =
+                                TextAlign.Center,
+                            color = OmniHeroMuted
+                        )
+                    }
+                }
+
+                Column(
+                    modifier =
+                        Modifier.fillMaxWidth(),
+                    horizontalAlignment =
+                        Alignment.CenterHorizontally,
+                    verticalArrangement =
+                        Arrangement.spacedBy(
+                            12.dp
+                        )
+                ) {
+                    UtilityPrimaryAction(
+                        label =
+                            stringResource(
+                                if (
+                                    page <
+                                    pages.lastIndex
+                                ) {
+                                    R.string
+                                        .common_continue
+                                } else {
+                                    R.string
+                                        .common_start
+                                }
+                            ),
+                        enabled = true,
+                        onClick = {
+                            if (
+                                page <
+                                pages.lastIndex
+                            ) {
+                                page++
+                            } else {
+                                onCompleted()
+                            }
+                        }
+                    )
+
                     if (
                         page <
                         pages.lastIndex
                     ) {
-                        page++
-                    } else {
-                        onCompleted()
+                        TextButton(
+                            onClick = onCompleted
+                        ) {
+                            Text(
+                                text =
+                                    stringResource(
+                                        R.string.common_skip
+                                    ),
+                                style =
+                                    MaterialTheme
+                                        .typography
+                                        .labelLarge,
+                                color =
+                                    MaterialTheme
+                                        .colorScheme
+                                        .onSurfaceVariant
+                            )
+                        }
                     }
-                }
-            )
-
-            if (
-                page <
-                pages.lastIndex
-            ) {
-                TextButton(
-                    onClick = onCompleted
-                ) {
-                    Text(
-                        text =
-                            stringResource(
-                                R.string.common_skip
-                            ),
-                        style =
-                            MaterialTheme
-                                .typography
-                                .labelLarge,
-                        color =
-                            MaterialTheme
-                                .colorScheme
-                                .onSurfaceVariant
-                    )
                 }
             }
         }
@@ -269,6 +282,7 @@ fun OnboardingScreen(
  * Lightweight Compose illustration: no bitmap assets, network data or runtime
  * image dependency. Four distinct contexts help users understand activation.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OnboardingIllustration(page: Int) {
     val tokens = when (page) {
@@ -340,9 +354,10 @@ private fun OnboardingIllustration(page: Int) {
                 }
             }
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalAlignment = Alignment.CenterVertically
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             tokens.forEach { token ->
                 Surface(
