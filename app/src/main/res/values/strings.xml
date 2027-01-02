@@ -58,6 +58,7 @@
     <string name="event_disarmed">Protection disarmed</string>
     <string name="event_canceled">Arming canceled</string>
     <string name="event_error">Error</string>
+    <string name="event_persistence_warning">Protection state not confirmed</string>
 
     <string name="pin_set_title">Set PIN</string>
     <string name="pin_set_text">Choose a 4–6 digit PIN. It is never stored in plaintext.</string>

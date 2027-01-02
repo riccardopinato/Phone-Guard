@@ -2248,7 +2248,10 @@ class ProtectionForegroundService : Service() {
         AlarmStateStore.update(warning)
         refreshQuickSurfaces()
         updateNotification(warning.phase, getString(R.string.svc_error_title), message)
-        container.eventRepository.add(AlarmEventType.ERROR, "Mode=${activeMode.name}; durable protection state not confirmed")
+        container.eventRepository.add(
+            AlarmEventType.PERSISTENCE_WARNING,
+            "Mode=${activeMode.name}; durable protection state not confirmed"
+        )
     }
 
     private fun handleActiveSamplingFailure() {

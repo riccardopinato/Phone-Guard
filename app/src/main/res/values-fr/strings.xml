@@ -58,6 +58,7 @@
     <string name="event_disarmed">Protection désarmée</string>
     <string name="event_canceled">Armement annulé</string>
     <string name="event_error">Erreur</string>
+    <string name="event_persistence_warning">État de protection non confirmé</string>
 
     <string name="pin_set_title">Définir le PIN</string>
     <string name="pin_set_text">Choisissez un PIN de 4 à 6 chiffres. Il n’est jamais stocké en clair.</string>

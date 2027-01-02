@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.riccardopinato.phoneguard.data.EventHistoryHealth
 import com.riccardopinato.phoneguard.data.EventRepository
+import com.riccardopinato.phoneguard.data.IncidentSessionEngine
 import com.riccardopinato.phoneguard.model.AlarmEventType
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -43,6 +44,36 @@ class EventRepositoryInstrumentedTest {
         assertEquals(2, repo.events.value.size)
         assertTrue(repo.events.value.any { it.id == 123L && it.detail == "fixture" })
         assertEquals(repo.events.value, EventRepository(context).events.value)
+    }
+
+    @Test
+    fun typedWarningRoundTripsWithUnchangedLegacyWarning() = withFixture { context, file ->
+        val legacy = """[{"id":2,"timestamp":2000,"type":"ERROR","detail":"Mode=POCKET; durable protection state not confirmed"},{"id":1,"timestamp":1000,"type":"ARMED","detail":"fixture"}]"""
+        file.writeText(legacy)
+        val repo = EventRepository(context)
+        assertEquals(EventHistoryHealth.READY, repo.historyHealth.value)
+        assertEquals(legacy, file.readText())
+        runBlocking {
+            withTimeout(5_000) {
+                repo.add(AlarmEventType.PERSISTENCE_WARNING, "fixture warning").join()
+                repo.add(AlarmEventType.DISARMED).join()
+            }
+        }
+        val reopened = EventRepository(context)
+        assertEquals(EventHistoryHealth.READY, reopened.historyHealth.value)
+        assertEquals(repo.events.value, reopened.events.value)
+        assertTrue(reopened.events.value.any {
+            it.id == 2L && it.type == AlarmEventType.ERROR
+        })
+        assertTrue(reopened.events.value.any {
+            it.type == AlarmEventType.PERSISTENCE_WARNING
+        })
+        val session = IncidentSessionEngine.build(reopened.events.value).single()
+        assertEquals(4, session.eventCount)
+        assertEquals(
+            reopened.events.value.first { it.type == AlarmEventType.DISARMED }.timestamp,
+            session.endedAt
+        )
     }
 
     @Test

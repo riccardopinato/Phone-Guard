@@ -58,6 +58,7 @@
     <string name="event_disarmed">Protección desactivada</string>
     <string name="event_canceled">Activación cancelada</string>
     <string name="event_error">Error</string>
+    <string name="event_persistence_warning">Estado de protección no confirmado</string>
 
     <string name="pin_set_title">Configurar PIN</string>
     <string name="pin_set_text">Elige un PIN de 4–6 dígitos. Nunca se guarda en texto plano.</string>

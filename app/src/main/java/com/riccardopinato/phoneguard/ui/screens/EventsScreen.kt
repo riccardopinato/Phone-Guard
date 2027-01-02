@@ -559,7 +559,7 @@ private fun EventPanel(
                         )
                         .background(
                             eventAccent(
-                                event.type
+                                IncidentSessionEngine.effectiveEventType(event)
                             )
                         )
             )
@@ -577,7 +577,7 @@ private fun EventPanel(
                 Text(
                     text =
                         eventLabel(
-                            event.type
+                            IncidentSessionEngine.effectiveEventType(event)
                         ),
                     style =
                         MaterialTheme
@@ -759,7 +759,8 @@ private fun eventAccent(
         AlarmEventType.ARMING_STARTED,
         AlarmEventType.PRE_ALARM_STARTED,
         AlarmEventType.ALARM_OUTPUTS_TIMED_OUT,
-        AlarmEventType.CANCELED ->
+        AlarmEventType.CANCELED,
+        AlarmEventType.PERSISTENCE_WARNING ->
             OmniWarning
 
         AlarmEventType.ARMED,
@@ -808,6 +809,9 @@ private fun eventLabel(
 
             AlarmEventType.ERROR ->
                 R.string.event_error
+
+            AlarmEventType.PERSISTENCE_WARNING ->
+                R.string.event_persistence_warning
         }
     )
 
