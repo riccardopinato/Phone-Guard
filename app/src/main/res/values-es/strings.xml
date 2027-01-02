@@ -24,13 +24,13 @@
     <string name="about_how_title">Cómo funciona</string>
     <string name="about_how_text">Table controla movimiento calibrado. Pocket y Bag usan las evidencias disponibles de proximidad, luz, movimiento y rotación. Charging controla la desconexión de la alimentación externa. Journey ejecuta una sesión Pocket o Bag limitada. Phone Guard solo muestra un modo disponible cuando existen las evidencias requeridas.</string>
     <string name="about_privacy_title">Datos y privacidad</string>
-    <string name="about_privacy_text">La detección se procesa en el dispositivo. Phone Guard no graba audio, no usa la ubicación y no captura fotos ni vídeo. El historial de eventos permanece en el almacenamiento local de la app.</string>
+    <string name="about_privacy_text">La detección principal usa los sensores del dispositivo. Phone Guard no solicita la ubicación GPS, no graba audio del micrófono ni captura fotos o vídeos. El contexto de actividad opcional usa los servicios de Google Play; una categoría derivada puede guardarse en el resumen local de eventos. El historial se almacena localmente. Puedes elegir compartir un informe de texto del incidente mediante Android.</string>
     <string name="about_camera_title">Permiso de cámara</string>
     <string name="about_camera_text">El permiso de cámara se usa únicamente para las API Android de linterna/flash. Phone Guard nunca usa la cámara para capturar imágenes o vídeo.</string>
     <string name="about_account_title">Sin cuenta</string>
     <string name="about_account_text">Phone Guard no requiere registro ni inicio de sesión. La protección principal funciona localmente sin cuenta propietaria ni backend.</string>
     <string name="about_backup_title">Copia de seguridad Android</string>
-    <string name="about_backup_text">Las preferencias no sensibles pueden usar la copia de seguridad Android o la transferencia de dispositivo. Se excluyen el verificador del PIN, el estado de protección activo, el lease de volumen de alarma y el historial de eventos.</string>
+    <string name="about_backup_text">Las reglas de copia de seguridad y transferencia de Android solo incluyen el archivo de preferencias, que puede contener la referencia a un sonido personalizado y la opción de contexto de actividad. Se excluyen el verificador del PIN, el estado de protección activo, la gestión temporal del volumen, el historial y los registros locales de finalización de sesión. Estos registros no caducan automáticamente y borrar el historial no los elimina necesariamente. La copia de seguridad depende del dispositivo y de los ajustes de Android.</string>
     <string name="about_fgs_title">Servicio en primer plano</string>
     <string name="about_fgs_text">Durante la protección, un único servicio visible en primer plano vigila los sensores elegidos. Si activas Auto Guard o la activación automática de carga, el mismo servicio puede seguir en espera aunque no haya protección activa. Android y el fabricante pueden restringir su ejecución.</string>
     <string name="about_outputs_title">Límites de las salidas de alarma</string>
@@ -142,7 +142,7 @@
     <string name="events_filter_alarms">Solo alarmas</string>
     <string name="events_alarm_summary">%1$d alarmas · %2$d eventos</string>
     <string name="events_clear_confirm_title">¿Borrar historial?</string>
-    <string name="events_clear_confirm_body">Los informes y eventos locales se borrarán definitivamente. La protección activa no se desactivará.</string>
+    <string name="events_clear_confirm_body">Se solicita borrar los eventos locales y sus informes de incidentes. Si no se puede leer o escribir el almacenamiento, el borrado podría no completarse. Los registros de finalización de sesión y las copias ya compartidas no se eliminan necesariamente. La protección activa no cambia.</string>
     <string name="events_filter_empty">No hay alarmas con este filtro.</string>
     <string name="home_kicker">PROTECCIÓN</string>
     <string name="home_modes">MODOS</string>
@@ -229,7 +229,7 @@
     <string name="battery_settings_opened">Ajustes de batería abiertos.</string>
     <string name="battery_settings_failed">No se pueden abrir los ajustes de batería.</string>
     <string name="data_info_title">Datos e información</string>
-    <string name="data_info_body">Los ajustes no sensibles pueden usar Android Auto Backup. Los datos de seguridad del PIN, estado activo, lease de volumen e historial quedan excluidos.</string>
+    <string name="data_info_body">Las reglas de copia de seguridad de Android solo incluyen las preferencias, que pueden contener una referencia a un sonido personalizado y la opción de contexto de actividad. Se excluyen los datos de seguridad del PIN, el estado activo, la gestión temporal del volumen, el historial y los registros de finalización de sesión.</string>
     <string name="info_privacy">Información y privacidad</string>
     <string name="version_label">Versión %1$s</string>
     <string name="pin_updated">PIN actualizado.</string>
@@ -436,7 +436,7 @@
     <string name="auto_guard_table_body">Requiere un teléfono estable y el tiempo de inactividad configurado.</string>
     <string name="auto_guard_start_failed">Android impidió iniciar el servicio. Se desactivó Auto Guard.</string>
     <string name="auto_guard_mobility">Contexto de movimiento y transporte</string>
-    <string name="auto_guard_mobility_body">Transiciones de actividad opcionales (andar, correr, bici, vehículo) como ayuda a los sensores. Requiere permiso, sin GPS.</string>
+    <string name="auto_guard_mobility_body">El reconocimiento de actividad opcional de los servicios de Google Play ayuda a los sensores durante la espera configurada, con la pantalla apagada y la protección inactiva: caminar, correr, ir en bicicleta, viajar en vehículo o permanecer inmóvil. No solicita GPS. Android 10 y posteriores requieren el permiso de actividad física; las versiones anteriores usan el permiso previo. La última categoría puede utilizarse durante un máximo de cinco minutos; una categoría derivada puede guardarse en un evento local de activación automática.</string>
     <string name="auto_guard_mobility_permission_denied">Permiso de actividad denegado; los sensores locales siguen activos.</string>
     <string name="auto_guard_state_off">Desactivado</string>
     <string name="auto_guard_state_waiting">Esperando inactividad</string>
