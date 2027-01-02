@@ -24,13 +24,13 @@
     <string name="about_how_title">Como funciona</string>
     <string name="about_how_text">Table monitoriza movimento calibrado. Pocket e Bag usam evidências disponíveis de proximidade, luz, movimento e rotação. Charging monitoriza a remoção da alimentação externa. Journey executa uma sessão Pocket ou Bag limitada. O Phone Guard só marca um modo como disponível quando as evidências necessárias estão presentes.</string>
     <string name="about_privacy_title">Dados e privacidade</string>
-    <string name="about_privacy_text">A deteção é processada no dispositivo. Phone Guard não grava áudio, não usa localização e não captura fotos nem vídeo. O histórico de eventos permanece no armazenamento local da app.</string>
+    <string name="about_privacy_text">A deteção principal utiliza os sensores do dispositivo. O Phone Guard não solicita a localização GPS, não grava áudio do microfone nem capta fotografias ou vídeos. O contexto de atividade opcional utiliza os serviços Google Play; uma categoria derivada pode ser guardada no resumo local de eventos. O histórico é armazenado localmente. Pode escolher partilhar um relatório de incidente em texto através do Android.</string>
     <string name="about_camera_title">Permissão da câmara</string>
     <string name="about_camera_text">A permissão da câmara é usada apenas para as APIs Android de lanterna/flash. Phone Guard nunca usa a câmara para capturar imagens ou vídeo.</string>
     <string name="about_account_title">Sem conta</string>
     <string name="about_account_text">Phone Guard não requer registo nem login. A proteção principal funciona localmente sem conta proprietária ou backend.</string>
     <string name="about_backup_title">Cópia de segurança Android</string>
-    <string name="about_backup_text">As preferências não sensíveis podem usar cópia de segurança Android ou transferência de dispositivo. O verificador PIN, estado de proteção ativo, lease de volume do alarme e histórico de eventos são excluídos.</string>
+    <string name="about_backup_text">As regras de cópia de segurança e transferência do Android incluem apenas o ficheiro de preferências, que pode conter a referência a um som personalizado e a opção de contexto de atividade. O verificador do PIN, o estado de proteção ativo, a gestão temporária do volume, o histórico e os registos locais de conclusão de sessão são excluídos. Estes registos não expiram automaticamente e apagar o histórico não os remove necessariamente. A cópia de segurança depende do dispositivo e das definições Android.</string>
     <string name="about_fgs_title">Serviço em primeiro plano</string>
     <string name="about_fgs_text">Durante a proteção, um único serviço visível em primeiro plano monitoriza os sensores selecionados. Se ativar Auto Guard ou o armamento automático durante o carregamento, o mesmo serviço pode permanecer em espera sem proteção ativa. O Android e o fabricante podem limitar a execução.</string>
     <string name="about_outputs_title">Limites das saídas de alarme</string>
@@ -58,6 +58,7 @@
     <string name="event_disarmed">Proteção desativada</string>
     <string name="event_canceled">Ativação cancelada</string>
     <string name="event_error">Erro</string>
+    <string name="event_persistence_warning">Estado de proteção não confirmado</string>
 
     <string name="pin_set_title">Definir PIN</string>
     <string name="pin_set_text">Escolha um PIN de 4–6 dígitos. Nunca é guardado em texto simples.</string>
@@ -142,7 +143,7 @@
     <string name="events_filter_alarms">Só alarmes</string>
     <string name="events_alarm_summary">%1$d alarmes · %2$d eventos</string>
     <string name="events_clear_confirm_title">Apagar o histórico?</string>
-    <string name="events_clear_confirm_body">Os incidentes e eventos locais serão apagados definitivamente. A proteção ativa não será desativada.</string>
+    <string name="events_clear_confirm_body">É pedida a eliminação dos eventos locais e dos respetivos relatórios de incidente. Se não for possível ler ou escrever no armazenamento, a eliminação poderá não terminar. Os registos de conclusão de sessão e as cópias já partilhadas não são necessariamente removidos. A proteção ativa permanece inalterada.</string>
     <string name="events_filter_empty">Sem alarmes neste filtro.</string>
     <string name="home_kicker">PROTEÇÃO</string>
     <string name="home_modes">MODOS</string>
@@ -229,7 +230,7 @@
     <string name="battery_settings_opened">Definições da bateria abertas.</string>
     <string name="battery_settings_failed">Não foi possível abrir as definições da bateria.</string>
     <string name="data_info_title">Dados e informações</string>
-    <string name="data_info_body">As definições não sensíveis podem usar Android Auto Backup. Dados de segurança do PIN, estado ativo, lease de volume e histórico ficam excluídos.</string>
+    <string name="data_info_body">As regras de cópia de segurança do Android incluem apenas as preferências, que podem conter a referência a um som personalizado e a opção de contexto de atividade. Os dados de segurança do PIN, o estado ativo, a gestão temporária do volume, o histórico e os registos de conclusão de sessão são excluídos.</string>
     <string name="info_privacy">Informações e privacidade</string>
     <string name="version_label">Versão %1$s</string>
     <string name="pin_updated">PIN atualizado.</string>
@@ -436,7 +437,7 @@
     <string name="auto_guard_table_body">Requer telefone estável e o intervalo de inatividade definido.</string>
     <string name="auto_guard_start_failed">O Android impediu o início do serviço. Auto Guard foi desativado.</string>
     <string name="auto_guard_mobility">Contexto de caminhada e transporte</string>
-    <string name="auto_guard_mobility_body">Transições de atividade opcionais (caminhada, corrida, bicicleta, veículo) para auxiliar os sensores. Permissão separada, sem GPS.</string>
+    <string name="auto_guard_mobility_body">O reconhecimento de atividade opcional dos serviços Google Play auxilia os sensores durante a espera configurada, com o ecrã desligado e a proteção inativa: caminhada, corrida, bicicleta, deslocação em veículo ou imobilidade. Não solicita GPS. O Android 10 e versões posteriores exigem a permissão de atividade física; as versões anteriores utilizam a permissão anterior. A última categoria pode ser utilizada por um máximo de cinco minutos; uma categoria derivada pode ser guardada num evento local de ativação automática.</string>
     <string name="auto_guard_mobility_permission_denied">Permissão de atividade negada; os sensores locais continuam ativos.</string>
     <string name="auto_guard_state_off">Desativado</string>
     <string name="auto_guard_state_waiting">A aguardar inatividade</string>

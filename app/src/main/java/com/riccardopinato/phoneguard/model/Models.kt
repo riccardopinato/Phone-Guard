@@ -106,7 +106,8 @@ enum class AlarmEventType {
     JOURNEY_ENDED,
     DISARMED,
     CANCELED,
-    ERROR
+    ERROR,
+    PERSISTENCE_WARNING
 }
 
 data class AlarmEventEvidence(

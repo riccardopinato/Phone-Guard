@@ -22,6 +22,25 @@ data class IncidentSession(
 )
 
 object IncidentSessionEngine {
+    // #28 originally recorded this exact nonterminal warning as ERROR.
+    // Normalize only the known complete legacy detail; all other errors
+    // retain their terminal meaning. The persisted history is not rewritten.
+    private val LEGACY_PERSISTENCE_WARNINGS = ProtectionMode.entries.map {
+        "Mode=${it.name}; durable protection state not confirmed"
+    }.toSet()
+
+    fun effectiveEventType(event: AlarmEvent): AlarmEventType =
+        if (event.type == AlarmEventType.ERROR &&
+            event.detail in LEGACY_PERSISTENCE_WARNINGS
+        ) {
+            AlarmEventType.PERSISTENCE_WARNING
+        } else {
+            event.type
+        }
+
+    private fun isSessionEnd(event: AlarmEvent): Boolean =
+        effectiveEventType(event) in SESSION_END_TYPES
+
     fun build(
         events: List<AlarmEvent>
     ): List<IncidentSession> {
@@ -86,10 +105,7 @@ object IncidentSessionEngine {
                 current +=
                     event
 
-                if (
-                    event.type in
-                    SESSION_END_TYPES
-                ) {
+                if (isSessionEnd(event)) {
                     closeCurrent()
                 }
             }
@@ -200,11 +216,7 @@ object IncidentSessionEngine {
                 }
 
         val terminal =
-            events
-                .lastOrNull {
-                    it.type in
-                        SESSION_END_TYPES
-                }
+            events.lastOrNull(::isSessionEnd)
 
         val firstEvidence =
             events

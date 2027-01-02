@@ -15,11 +15,12 @@ class IncidentViewFilterTest {
             event(1, AlarmEventType.ARMING_STARTED),
             event(2, AlarmEventType.PRE_ALARM_STARTED),
             event(3, AlarmEventType.TRIGGERED),
-            event(4, AlarmEventType.DISARMED)
+            event(4, AlarmEventType.PERSISTENCE_WARNING),
+            event(5, AlarmEventType.DISARMED)
         )
         val selected = IncidentViewFilter.events(entries, true)
         assertEquals(listOf(2L, 3L), selected.map { it.id })
-        assertEquals(4, entries.size)
+        assertEquals(5, entries.size)
         assertEquals(1, IncidentViewFilter.triggerCount(entries))
         assertSame(entries, IncidentViewFilter.events(entries, false))
     }

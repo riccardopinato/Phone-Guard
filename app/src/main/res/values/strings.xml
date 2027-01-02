@@ -24,13 +24,13 @@
     <string name="about_how_title">How it works</string>
     <string name="about_how_text">Table monitors calibrated motion. Pocket and Bag use available proximity, light, motion and rotation evidence. Charging monitors external power removal. Journey runs a time-limited Pocket or Bag session. Phone Guard only marks a mode available when its required evidence is present.</string>
     <string name="about_privacy_title">Data and privacy</string>
-    <string name="about_privacy_text">Detection is processed on-device. Phone Guard does not record audio, use location, or capture photos or video. Event history stays in local app storage.</string>
+    <string name="about_privacy_text">Core detection uses sensors on the device. Phone Guard does not request GPS positioning, record microphone audio or capture photos or video. Optional activity context uses Google Play services; a derived activity category may be saved in the local event summary. Event history is stored locally. You can choose to share an incident text report through Android.</string>
     <string name="about_camera_title">Camera permission</string>
     <string name="about_camera_text">Camera permission is used only for Android torch/flash APIs. Phone Guard never uses the camera to capture images or video.</string>
     <string name="about_account_title">No account</string>
     <string name="about_account_text">Phone Guard requires no registration or login. Core protection works locally without a proprietary account or backend.</string>
     <string name="about_backup_title">Android backup</string>
-    <string name="about_backup_text">Non-sensitive preferences may use Android backup or device transfer. PIN verifier data, active protection state, alarm-volume lease and event history are excluded.</string>
+    <string name="about_backup_text">Only the preferences file is included in Android backup and device transfer rules. That file may include a custom sound reference and the activity-context setting. PIN verifier data, active protection state, alarm-volume lease, event history and local session termination records are excluded. Termination records have no automatic expiry and clearing history does not necessarily remove them. Android backup depends on the device and settings.</string>
     <string name="about_fgs_title">Foreground service</string>
     <string name="about_fgs_text">When protection is armed, one visible foreground service monitors the selected sensors. If you explicitly enable Auto Guard or charging auto-arm, the same visible service may also remain in standby while protection is disarmed. Android/OEM policies can limit background execution.</string>
     <string name="about_outputs_title">Alarm output limits</string>
@@ -58,6 +58,7 @@
     <string name="event_disarmed">Protection disarmed</string>
     <string name="event_canceled">Arming canceled</string>
     <string name="event_error">Error</string>
+    <string name="event_persistence_warning">Protection state not confirmed</string>
 
     <string name="pin_set_title">Set PIN</string>
     <string name="pin_set_text">Choose a 4–6 digit PIN. It is never stored in plaintext.</string>
@@ -142,7 +143,7 @@
     <string name="events_filter_alarms">Alarms only</string>
     <string name="events_alarm_summary">%1$d alarms · %2$d events</string>
     <string name="events_clear_confirm_title">Delete event history?</string>
-    <string name="events_clear_confirm_body">This permanently deletes local incident reports and events. It does not disable active protection.</string>
+    <string name="events_clear_confirm_body">This requests deletion of local events and their incident reports. If storage cannot be read or written successfully, deletion may not complete. Session termination records and copies already shared are not necessarily removed. This does not disable active protection.</string>
     <string name="events_filter_empty">No alarms in this filter.</string>
     <string name="home_kicker">PROTECTION</string>
     <string name="home_modes">MODES</string>
@@ -229,7 +230,7 @@
     <string name="battery_settings_opened">Battery settings opened.</string>
     <string name="battery_settings_failed">Unable to open battery settings.</string>
     <string name="data_info_title">Data and information</string>
-    <string name="data_info_body">Non-sensitive settings may use Android Auto Backup. PIN security data, active runtime state, volume lease and event history are excluded.</string>
+    <string name="data_info_body">Android backup rules include only preferences, which may contain a custom sound reference and the activity-context setting. PIN security data, active runtime state, volume lease, event history and session termination records are excluded.</string>
     <string name="info_privacy">Info and privacy</string>
     <string name="version_label">Version %1$s</string>
     <string name="pin_updated">PIN updated.</string>
@@ -442,7 +443,7 @@
     <string name="auto_guard_table_body">Requires a stable device and the selected inactivity delay.</string>
     <string name="auto_guard_start_failed">Android prevented the standby service from starting. Auto Guard was disabled.</string>
     <string name="auto_guard_mobility">Walking and transport context</string>
-    <string name="auto_guard_mobility_body">Optional activity transitions (walking, running, cycling, vehicle) support sensor decisions. Separate permission required; no GPS.</string>
+    <string name="auto_guard_mobility_body">Optional Google Play services Activity Recognition helps sensor decisions during configured standby, with screen off and protection inactive: walking, running, cycling, travelling in a vehicle or stillness. It does not request GPS. Android 10 and later require physical activity permission; earlier versions use the legacy permission. The latest category is usable for up to five minutes; a derived category may be saved in a local automatic-arming event.</string>
     <string name="auto_guard_mobility_permission_denied">Activity permission denied; local sensors still work.</string>
     <string name="auto_guard_state_off">Off</string>
     <string name="auto_guard_state_waiting">Waiting for screen-off context</string>
